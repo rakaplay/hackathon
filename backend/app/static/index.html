@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Школьный Помощник — Test UI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --border: #e5e7eb;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #e0f2fe, #f4f6fb 45%, #ecfdf5);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 16px;
+    }
+    .phone {
+      width: 100%;
+      max-width: 430px;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid #fff;
+      border-radius: 28px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    h1, h2, h3 { margin: 0; font-weight: 700; }
+    h1 { font-size: 20px; }
+    h2 { font-size: 17px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    input, select, textarea, button {
+      font-family: inherit;
+      font-size: 14px;
+      border-radius: 12px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); background: #fff; }
+    button {
+      border: none;
+      padding: 11px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+      transition: opacity .15s;
+    }
+    button:hover { opacity: 0.92; }
+    button.secondary { background: var(--primary-soft); color: var(--primary); }
+    button.small { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .between { display: flex; justify-content: space-between; align-items: center; }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #eef2f7; padding: 4px; border-radius: 12px; }
+    .tab { background: transparent; color: var(--muted); padding: 8px; font-size: 13px; }
+    .tab.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1; }
+    .badge.in_progress { background: #dcfce7; color: #15803d; }
+    .badge.done { background: #f3f4f6; color: #374151; }
+    .hidden { display: none !important; }
+    img.preview { width: 100%; max-height: 180px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
+    .msg { padding: 8px 12px; border-radius: 12px; font-size: 13px; max-width: 85%; }
+    .msg.mine { background: var(--primary); color: #fff; align-self: flex-end; }
+    .msg.other { background: #f3f4f6; color: var(--text); align-self: flex-start; }
+  </style>
+</head>
+<body>
+  <div class="phone">
+    <div class="between">
+      <div>
+        <h1>🏫 Школьный Помощник</h1>
+        <div id="userInfo" class="muted">Не авторизован</div>
+      </div>
+      <button id="logoutBtn" class="small secondary hidden" onclick="logout()">Выйти</button>
+    </div>
+
+    <!-- LOGIN -->
+    <div id="loginView" class="card">
+      <h2>Вход в систему</h2>
+      <input id="loginInput" placeholder="Логин (например, ivanova)" value="ivanova" />
+      <input id="passwordInput" type="password" placeholder="Пароль" value="123456" />
+      <button onclick="login()">Войти</button>
+      <div class="row" style="flex-wrap: wrap;">
+        <button class="small secondary" onclick="quickLogin('ivanova')">Иванова (Учитель)</button>
+        <button class="small secondary" onclick="quickLogin('petrov')">Петров (Завхоз)</button>
+        <button class="small secondary" onclick="quickLogin('smirnov')">Смирнов (Ученик)</button>
+      </div>
+    </div>
+
+    <!-- MAIN APP -->
+    <div id="appView" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('create', this)">Подать</button>
+        <button class="tab" onclick="switchTab('tickets', this)">Заявки</button>
+        <button class="tab" onclick="switchTab('sync', this)">Расписание</button>
+      </div>
+
+      <!-- TAB: CREATE -->
+      <div id="tabCreate" class="card">
+        <h2>Новая заявка</h2>
+        <label class="muted">Кому</label>
+        <div class="tabs" style="grid-template-columns: 1fr 1fr;">
+          <button type="button" id="modeTeachers" class="tab active" onclick="setRecipientMode('teachers')">Учителя / Службы</button>
+          <button type="button" id="modeClasses" class="tab" onclick="setRecipientMode('classes')">Классы</button>
+        </div>
+
+        <div id="teacherPicker" class="row">
+          <select id="recipientSelect" style="flex:1;"></select>
+          <button type="button" class="small secondary" onclick="addSelectedTeacher()">+ Добавить</button>
+        </div>
+
+        <div id="classPicker" class="row hidden">
+          <select id="classNumSelect" onchange="updateClassLetters()" style="flex:1;"></select>
+          <select id="classLetterSelect" style="flex:1;"></select>
+          <button type="button" class="small secondary" onclick="addSelectedClass()">+ Добавить</button>
+        </div>
+
+        <div id="selectedRecipients" class="row" style="flex-wrap:wrap; gap:6px;"></div>
+
+        <label class="muted">Кабинет</label>
+        <select id="roomSelect"></select>
+        <label class="muted">Что случилось? (необязательно)</label>
+        <textarea id="descInput" rows="2" placeholder="Например: нет мела у доски"></textarea>
+        <label class="muted">Фото (необязательно, сожмётся в WebP)</label>
+        <input id="photoInput" type="file" accept="image/*" />
+        <button onclick="createTicket()">Отправить заявку</button>
+      </div>
+
+      <!-- TAB: TICKETS -->
+      <div id="tabTickets" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="row">
+          <button id="dirToMe" class="small" style="flex:1" onclick="loadTickets('to_me')">Мне</button>
+          <button id="dirFromMe" class="small secondary" style="flex:1" onclick="loadTickets('from_me')">От меня</button>
+        </div>
+        <div id="ticketsList" style="display:flex; flex-direction:column; gap:10px;"></div>
+      </div>
+
+      <!-- TAB: SYNC -->
+      <div id="tabSync" class="card hidden">
+        <h2>Синхронизация расписания</h2>
+        <div class="muted">Загружает учителей, классы и кабинеты из NIKA (lyceum.nstu.ru) в базу.</div>
+        <button onclick="syncSchedule()">Синхронизировать сейчас</button>
+        <div id="syncResult" class="muted"></div>
+      </div>
+
+      <!-- CHAT -->
+      <div id="chatBox" class="card hidden">
+        <div class="between">
+          <h3 id="chatTitle">Чат по заявке</h3>
+          <button class="small secondary" onclick="closeChat()">Закрыть</button>
+        </div>
+        <div id="chatMessages" style="display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto;"></div>
+        <div class="row">
+          <input id="chatInput" placeholder="Сообщение..." />
+          <button class="small" onclick="sendMessage()">Отправить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let token = localStorage.getItem('token') || '';
+    let currentUser = null;
+    let currentDirection = 'to_me';
+    let activeTicketId = null;
+    let allUsers = [];
+    let selectedRecipients = []; // [{id, label}]
+
+    const api = async (path, opts = {}) => {
+      const headers = opts.headers || {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      if (!(opts.body instanceof FormData) && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+      }
+      const res = await fetch(path, { ...opts, headers });
+      if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+      return res.json();
+    };
+
+    function quickLogin(u) {
+      document.getElementById('loginInput').value = u;
+      document.getElementById('passwordInput').value = '123456';
+      login();
+    }
+
+    async function login() {
+      const loginVal = document.getElementById('loginInput').value.trim();
+      const password = document.getElementById('passwordInput').value;
+      const data = await api('/api/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ login: loginVal, password }),
+      });
+      token = data.access_token;
+      localStorage.setItem('token', token);
+      currentUser = data.user;
+      await initApp();
+    }
+
+    function logout() {
+      token = '';
+      localStorage.removeItem('token');
+      currentUser = null;
+      document.getElementById('loginView').classList.remove('hidden');
+      document.getElementById('appView').classList.add('hidden');
+      document.getElementById('logoutBtn').classList.add('hidden');
+      document.getElementById('userInfo').textContent = 'Не авторизован';
+    }
+
+    async function initApp() {
+      if (!token) return;
+      try {
+        currentUser = await api('/api/auth/me');
+        document.getElementById('userInfo').textContent = `${currentUser.full_name} (${currentUser.subtitle})`;
+        document.getElementById('loginView').classList.add('hidden');
+        document.getElementById('appView').classList.remove('hidden');
+        document.getElementById('logoutBtn').classList.remove('hidden');
+        await loadDirectories();
+      } catch {
+        logout();
+      }
+    }
+
+    async function loadDirectories() {
+      const [users, rooms] = await Promise.all([
+        api('/api/directory/recipients'),
+        api('/api/directory/rooms'),
+      ]);
+      allUsers = users;
+      const teachers = users.filter(u => u.role !== 'student');
+      document.getElementById('recipientSelect').innerHTML = teachers
+        .map(u => `<option value="${u.id}">${u.full_name} — ${u.subtitle}</option>`)
+        .join('');
+
+      const classNums = [...new Set(
+        users.filter(u => u.role === 'student')
+          .map(u => (u.full_name.match(/^(\d+)/) || [])[1])
+          .filter(Boolean)
+      )].sort((a, b) => Number(a) - Number(b));
+
+      document.getElementById('classNumSelect').innerHTML = classNums
+        .map(n => `<option value="${n}">${n} класс</option>`)
+        .join('');
+      updateClassLetters();
+
+      document.getElementById('roomSelect').innerHTML = rooms
+        .map(r => `<option value="${r.id}">Каб. ${r.number} (${r.floor} эт.)${r.title ? ' — ' + r.title : ''}</option>`)
+        .join('');
+    }
+
+    function setRecipientMode(mode) {
+      document.getElementById('modeTeachers').classList.toggle('active', mode === 'teachers');
+      document.getElementById('modeClasses').classList.toggle('active', mode === 'classes');
+      document.getElementById('teacherPicker').classList.toggle('hidden', mode !== 'teachers');
+      document.getElementById('classPicker').classList.toggle('hidden', mode !== 'classes');
+    }
+
+    function updateClassLetters() {
+      const num = document.getElementById('classNumSelect').value;
+      const matching = allUsers.filter(u => u.role === 'student' && u.full_name.startsWith(num + ' '));
+      document.getElementById('classLetterSelect').innerHTML = matching
+        .map(u => {
+          const letter = u.full_name.replace(/^\d+\s*/, '').replace(/\s*класс$/, '');
+          return `<option value="${u.id}">${letter || u.full_name}</option>`;
+        })
+        .join('');
+    }
+
+    function renderSelectedRecipients() {
+      document.getElementById('selectedRecipients').innerHTML = selectedRecipients
+        .map(r => `<span class="badge" style="cursor:pointer;" onclick="removeRecipient(${r.id})">${r.label} ✕</span>`)
+        .join('');
+    }
+
+    function addRecipient(id, label) {
+      if (!id || selectedRecipients.some(r => r.id === id)) return;
+      selectedRecipients.push({ id, label });
+      renderSelectedRecipients();
+    }
+
+    function removeRecipient(id) {
+      selectedRecipients = selectedRecipients.filter(r => r.id !== id);
+      renderSelectedRecipients();
+    }
+
+    function addSelectedTeacher() {
+      const sel = document.getElementById('recipientSelect');
+      if (!sel.value) return;
+      addRecipient(Number(sel.value), sel.options[sel.selectedIndex].text.split(' — ')[0]);
+    }
+
+    function addSelectedClass() {
+      const sel = document.getElementById('classLetterSelect');
+      if (!sel.value) return;
+      const num = document.getElementById('classNumSelect').value;
+      addRecipient(Number(sel.value), `${num} ${sel.options[sel.selectedIndex].text}`);
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tabCreate').classList.toggle('hidden', name !== 'create');
+      document.getElementById('tabTickets').classList.toggle('hidden', name !== 'tickets');
+      document.getElementById('tabSync').classList.toggle('hidden', name !== 'sync');
+      if (name === 'tickets') loadTickets(currentDirection);
+    }
+
+    async function createTicket() {
+      let targets = selectedRecipients.map(r => r.id);
+      if (!targets.length) {
+        const fallback = document.getElementById('recipientPickerMode') || document.getElementById('teacherPicker').classList.contains('hidden')
+          ? document.getElementById('classLetterSelect').value
+          : document.getElementById('recipientSelect').value;
+        if (fallback) targets = [Number(fallback)];
+      }
+      if (!targets.length) return alert('Выберите хотя бы одного адресата');
+
+      const room_id = Number(document.getElementById('roomSelect').value);
+      const description = document.getElementById('descInput').value.trim() || null;
+      const file = document.getElementById('photoInput').files[0];
+
+      for (const recipient_id of targets) {
+        const ticket = await api('/api/tickets', {
+          method: 'POST',
+          body: JSON.stringify({ recipient_id, room_id, description }),
+        });
+        if (file) {
+          const fd = new FormData();
+          fd.append('file', file);
+          await api(`/api/tickets/${ticket.id}/attachments`, { method: 'POST', body: fd });
+        }
+      }
+
+      selectedRecipients = [];
+      renderSelectedRecipients();
+      document.getElementById('descInput').value = '';
+      document.getElementById('photoInput').value = '';
+      alert(`Отправлено заявок: ${targets.length}`);
+    }
+
+    async function loadTickets(dir) {
+      currentDirection = dir;
+      document.getElementById('dirToMe').className = dir === 'to_me' ? 'small' : 'small secondary';
+      document.getElementById('dirFromMe').className = dir === 'from_me' ? 'small' : 'small secondary';
+      const items = await api(`/api/tickets?direction=${dir}`);
+      const list = document.getElementById('ticketsList');
+      if (!items.length) {
+        list.innerHTML = '<div class="card muted">Пока нет заявок</div>';
+        return;
+      }
+      list.innerHTML = items.map(t => `
+        <div class="card">
+          <div class="between">
+            <strong>#${t.id} • Каб. ${t.room.number}</strong>
+            <span class="badge ${t.status}">${t.status}</span>
+          </div>
+          <div class="muted">${dir === 'to_me' ? 'От: ' + t.author.full_name : 'Кому: ' + t.recipient.full_name}</div>
+          ${t.description ? `<div>${t.description}</div>` : ''}
+          ${t.attachments.map(a => `<img class="preview" src="${a.file_url}" />`).join('')}
+          <div class="row">
+            <button class="small secondary" onclick="openChat(${t.id})">Чат</button>
+            <button class="small secondary" onclick="setStatus(${t.id}, 'in_progress')">В работу</button>
+            <button class="small secondary" onclick="setStatus(${t.id}, 'done')">Готово</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function setStatus(id, status) {
+      await api(`/api/tickets/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
+      loadTickets(currentDirection);
+    }
+
+    async function openChat(id) {
+      activeTicketId = id;
+      document.getElementById('chatTitle').textContent = `Чат по заявке #${id}`;
+      document.getElementById('chatBox').classList.remove('hidden');
+      const msgs = await api(`/api/tickets/${id}/messages`);
+      document.getElementById('chatMessages').innerHTML = msgs.map(m => `
+        <div class="msg ${m.sender.id === currentUser.id ? 'mine' : 'other'}">
+          <div style="font-size:11px; opacity:.75;">${m.sender.full_name}</div>
+          <div>${m.text || '(голосовое)'}</div>
+        </div>
+      `).join('');
+    }
+
+    function closeChat() {
+      document.getElementById('chatBox').classList.add('hidden');
+      activeTicketId = null;
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (!text || !activeTicketId) return;
+      await api(`/api/tickets/${activeTicketId}/messages`, { method: 'POST', body: JSON.stringify({ text }) });
+      input.value = '';
+      openChat(activeTicketId);
+    }
+
+    async function syncSchedule() {
+      const res = await api('/api/schedule/sync', { method: 'POST' });
+      document.getElementById('syncResult').textContent =
+        `Готово! Добавлено кабинетов: ${res.rooms_added}, пользователей: ${res.users_added}`;
+      await loadDirectories();
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
