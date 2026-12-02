@@ -2,58 +2,135 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#f4f6fb" />
   <title>Школьный Помощник — Test UI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #f4f6fb;
-      --card: #ffffff;
-      --text: #111827;
-      --muted: #6b7280;
-      --primary: #2563eb;
-      --primary-soft: #eff6ff;
-      --border: #e5e7eb;
-      --radius: 16px;
+      --bg: #eef2f9;
+      --card: rgba(255, 255, 255, 0.62);
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #007aff;
+      --primary-soft: rgba(0, 122, 255, 0.12);
+      --border: rgba(255, 255, 255, 0.7);
+      --radius: 24px;
     }
-    * { box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
-    body {
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    html, body {
       margin: 0;
-      background: radial-gradient(circle at top right, #e0f2fe, #f4f6fb 45%, #ecfdf5);
+      padding: 0;
+      height: 100%;
+      overflow-x: hidden;
+      overscroll-behavior: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    body {
+      background:
+        radial-gradient(at 15% 10%, rgba(56, 189, 248, 0.28) 0px, transparent 50%),
+        radial-gradient(at 85% 15%, rgba(167, 139, 250, 0.24) 0px, transparent 50%),
+        radial-gradient(at 75% 85%, rgba(52, 211, 153, 0.24) 0px, transparent 50%),
+        radial-gradient(at 20% 80%, rgba(96, 165, 250, 0.22) 0px, transparent 50%),
+        #eef2f9;
       color: var(--text);
-      min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       justify-content: center;
-      padding: 16px;
     }
     .phone {
       width: 100%;
-      max-width: 430px;
-      background: rgba(255, 255, 255, 0.85);
-      backdrop-filter: blur(12px);
-      border: 1px solid #fff;
-      border-radius: 28px;
-      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08);
-      padding: 20px;
+      height: 100dvh;
+      background: rgba(255, 255, 255, 0.42);
+      backdrop-filter: blur(28px) saturate(190%);
+      -webkit-backdrop-filter: blur(28px) saturate(190%);
+      padding: 18px 16px env(safe-area-inset-bottom, 16px);
       display: flex;
       flex-direction: column;
       gap: 14px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      position: relative;
     }
-    h1, h2, h3 { margin: 0; font-weight: 700; }
-    h1 { font-size: 20px; }
+    @media (min-width: 768px) {
+      .phone { padding: 24px clamp(20px, 4vw, 48px); }
+      .chat-screen { padding: 24px; }
+    }
+    @media (min-width: 900px) {
+      h1 { font-size: 26px; }
+      h2 { font-size: 20px; }
+      .muted { font-size: 14px; }
+      .card { padding: 20px; gap: 12px; }
+      input, select, textarea, button { font-size: 15px; }
+      input, select, textarea { padding: 12px 14px; }
+      button { padding: 13px 18px; }
+      button.small { padding: 8px 14px; font-size: 14px; }
+      .badge { font-size: 12px; padding: 4px 10px; }
+      #appView {
+        display: grid !important;
+        grid-template-columns: 460px 1fr;
+        gap: 24px;
+        align-items: start;
+      }
+      #appView > .tabs { grid-column: 1 / -1; max-width: 460px; }
+      #tabTickets > .row { max-width: 340px; }
+      #tabSync button { width: fit-content; padding: 13px 28px; }
+      #tabCreate { display: flex !important; }
+      #tabTickets { display: flex !important; }
+      #tabSync.hidden { display: none !important; }
+      .chat-screen {
+        left: auto;
+        right: 0;
+        width: 520px;
+        border-left: 1px solid var(--border);
+        box-shadow: -20px 0 50px rgba(0, 0, 0, 0.25);
+      }
+      #chatTitle { font-size: 18px !important; }
+      #chatSubtitle { font-size: 13px !important; }
+      .msg { font-size: 15px; padding: 12px 16px; max-width: 78%; }
+      .chat-pill-bar { padding: 8px 8px 8px 18px; }
+      .chat-pill-bar input { font-size: 15px; }
+    }
+    h1, h2, h3 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
+    h1 { font-size: 22px; }
     h2 { font-size: 17px; }
     .muted { color: var(--muted); font-size: 13px; }
     .card {
       background: var(--card);
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
+      box-shadow:
+        0 8px 28px rgba(15, 23, 42, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.85),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.3);
+      border-radius: 22px;
       padding: 14px;
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
+    body.dark .card {
+      box-shadow:
+        0 10px 30px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+    }
+    .ticket-card {
+      cursor: pointer;
+      transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.14s ease;
+    }
+    .ticket-card:active { transform: scale(0.985) translateZ(0); }
     input, select, textarea, button {
       font-family: inherit;
       font-size: 14px;
@@ -74,24 +151,132 @@
       cursor: pointer;
       background: var(--primary);
       color: #fff;
-      transition: opacity .15s;
+      user-select: none;
+      will-change: transform, opacity;
+      transform: translateZ(0);
+      transition: transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.12s ease;
     }
     button:hover { opacity: 0.92; }
+    button:active { transform: scale(0.97) translateZ(0); opacity: 0.88; }
     button.secondary { background: var(--primary-soft); color: var(--primary); }
     button.small { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
     .row { display: flex; gap: 8px; align-items: center; }
     .between { display: flex; justify-content: space-between; align-items: center; }
-    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; background: #eef2f7; padding: 4px; border-radius: 12px; }
-    .tab { background: transparent; color: var(--muted); padding: 8px; font-size: 13px; }
-    .tab.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.45);
+      backdrop-filter: blur(16px) saturate(180%);
+      -webkit-backdrop-filter: blur(16px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      padding: 4px;
+      border-radius: 999px;
+    }
+    .tab { background: transparent; color: var(--muted); padding: 8px; font-size: 13px; border-radius: 999px; }
+    .tab.active {
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--text);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08), inset 0 1px 0 #fff;
+    }
     .badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1; }
     .badge.in_progress { background: #dcfce7; color: #15803d; }
     .badge.done { background: #f3f4f6; color: #374151; }
+    body.dark {
+      --bg: #070b14;
+      --card: rgba(24, 30, 44, 0.68);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #0a84ff;
+      --primary-soft: rgba(10, 132, 255, 0.18);
+      --border: rgba(255, 255, 255, 0.14);
+      background:
+        radial-gradient(at 15% 10%, rgba(14, 165, 233, 0.22) 0px, transparent 50%),
+        radial-gradient(at 85% 15%, rgba(139, 92, 246, 0.22) 0px, transparent 50%),
+        radial-gradient(at 75% 85%, rgba(16, 185, 129, 0.18) 0px, transparent 50%),
+        #070b14;
+    }
+    body.dark .phone { background: rgba(15, 20, 32, 0.55); }
+    body.dark input, body.dark select, body.dark textarea {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+    body.dark .tabs { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.12); }
+    body.dark .tab.active { background: rgba(255, 255, 255, 0.18); color: #fff; box-shadow: none; }
+    body.dark .msg.other { background: rgba(30, 41, 59, 0.9); color: #f8fafc; border-color: rgba(255, 255, 255, 0.12); }
+    body.dark .chat-screen { background: radial-gradient(at bottom right, rgba(14,165,233,0.18), #070b14 55%); }
+    body.dark .chat-pill-bar {
+      background: rgba(24, 30, 44, 0.78);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+    body.dark .chat-pill-bar input {
+      background: transparent !important;
+      border: none !important;
+      color: #fff;
+    }
+    .photo-picker {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 16px;
+      border: 1px dashed rgba(0, 122, 255, 0.45);
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
     .hidden { display: none !important; }
     img.preview { width: 100%; max-height: 180px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
-    .msg { padding: 8px 12px; border-radius: 12px; font-size: 13px; max-width: 85%; }
-    .msg.mine { background: var(--primary); color: #fff; align-self: flex-end; }
-    .msg.other { background: #f3f4f6; color: var(--text); align-self: flex-start; }
+    .msg { padding: 10px 14px; border-radius: 18px; font-size: 14px; line-height: 1.35; max-width: 82%; box-shadow: 0 2px 8px rgba(15,23,42,0.04); }
+    .msg.mine { background: var(--primary); color: #fff; align-self: flex-end; border-bottom-right-radius: 6px; }
+    .msg.other { background: #fff; color: var(--text); align-self: flex-start; border: 1px solid var(--border); border-bottom-left-radius: 6px; }
+    .msg-time { font-size: 11px; opacity: .7; margin-top: 4px; }
+    .chat-screen {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      background: radial-gradient(circle at bottom right, #e0f2fe, #f8fafc 50%, #ecfdf5);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+      gap: 12px;
+      pointer-events: none;
+      visibility: hidden;
+      will-change: transform;
+      transform: translateX(100%) translateZ(0);
+      transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0.22s;
+    }
+    .chat-screen.open {
+      pointer-events: auto;
+      visibility: visible;
+      transform: translateX(0) translateZ(0);
+    }
+    .chat-pill-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 6px 6px 18px;
+      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    }
+    .chat-pill-bar input {
+      border: none !important;
+      background: transparent !important;
+      padding: 8px 0 !important;
+      flex: 1;
+    }
   </style>
 </head>
 <body>
@@ -101,19 +286,39 @@
         <h1>🏫 Школьный Помощник</h1>
         <div id="userInfo" class="muted">Не авторизован</div>
       </div>
-      <button id="logoutBtn" class="small secondary hidden" onclick="logout()">Выйти</button>
+      <div class="row">
+        <button id="themeBtn" class="small secondary" onclick="toggleTheme()">🌙</button>
+        <button id="logoutBtn" class="small secondary hidden" onclick="logout()">Выйти</button>
+      </div>
     </div>
 
-    <!-- LOGIN -->
+    <!-- LOGIN / REGISTER -->
     <div id="loginView" class="card">
-      <h2>Вход в систему</h2>
-      <input id="loginInput" placeholder="Логин (например, ivanova)" value="ivanova" />
-      <input id="passwordInput" type="password" placeholder="Пароль" value="123456" />
-      <button onclick="login()">Войти</button>
-      <div class="row" style="flex-wrap: wrap;">
-        <button class="small secondary" onclick="quickLogin('ivanova')">Иванова (Учитель)</button>
-        <button class="small secondary" onclick="quickLogin('petrov')">Петров (Завхоз)</button>
-        <button class="small secondary" onclick="quickLogin('smirnov')">Смирнов (Ученик)</button>
+      <div class="tabs" style="grid-template-columns: 1fr 1fr;">
+        <button type="button" id="authTabLogin" class="tab active" onclick="setAuthMode('login')">Вход</button>
+        <button type="button" id="authTabReg" class="tab" onclick="setAuthMode('register')">Регистрация</button>
+      </div>
+
+      <div id="loginForm" style="display:flex; flex-direction:column; gap:10px;">
+        <input id="loginInput" placeholder="Логин (например, admin)" value="admin" />
+        <input id="passwordInput" type="password" placeholder="Пароль" value="123456" />
+        <button onclick="login()">Войти</button>
+        <div class="row" style="flex-wrap: wrap;">
+          <button class="small secondary" onclick="quickLogin('admin')">Admin (123456)</button>
+        </div>
+      </div>
+
+      <div id="registerForm" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+        <input id="regName" placeholder="ФИО (например, Иванов И.И.)" />
+        <input id="regLogin" placeholder="Логин" />
+        <input id="regPassword" type="password" placeholder="Пароль" />
+        <select id="regRole">
+          <option value="teacher">Учитель</option>
+          <option value="staff">Служба / Техподдержка</option>
+          <option value="student">Ученик</option>
+        </select>
+        <input id="regSubtitle" placeholder="Должность или класс (необязательно)" />
+        <button onclick="registerUser()">Создать аккаунт</button>
       </div>
     </div>
 
@@ -152,7 +357,12 @@
         <label class="muted">Что случилось? (необязательно)</label>
         <textarea id="descInput" rows="2" placeholder="Например: нет мела у доски"></textarea>
         <label class="muted">Фото (необязательно, сожмётся в WebP)</label>
-        <input id="photoInput" type="file" accept="image/*" />
+        <input id="photoInput" type="file" accept="image/*" class="hidden" onchange="onPhotoSelected()" />
+        <div class="photo-picker" onclick="document.getElementById('photoInput').click()">
+          <span id="photoLabel">📷 Прикрепить фото (галерея / камера / файлы)</span>
+          <span id="photoClear" class="hidden" onclick="event.stopPropagation(); clearPhoto()">✕</span>
+        </div>
+        <img id="photoPreview" class="preview hidden" />
         <button onclick="createTicket()">Отправить заявку</button>
       </div>
 
@@ -173,16 +383,19 @@
         <div id="syncResult" class="muted"></div>
       </div>
 
-      <!-- CHAT -->
-      <div id="chatBox" class="card hidden">
-        <div class="between">
-          <h3 id="chatTitle">Чат по заявке</h3>
-          <button class="small secondary" onclick="closeChat()">Закрыть</button>
+      <!-- CHAT (SEPARATE SCREEN) -->
+      <div id="chatBox" class="chat-screen">
+        <div class="row" style="gap:12px;">
+          <button class="small" style="background:#fff; color:var(--text); border:1px solid var(--border); border-radius:999px; padding:8px 14px;" onclick="closeChat()">← Назад</button>
+          <div>
+            <div id="chatTitle" style="font-weight:700; font-size:15px;">Заявка</div>
+            <div id="chatSubtitle" style="font-size:12px; color:#16a34a; font-weight:500;">в сети</div>
+          </div>
         </div>
-        <div id="chatMessages" style="display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto;"></div>
-        <div class="row">
-          <input id="chatInput" placeholder="Сообщение..." />
-          <button class="small" onclick="sendMessage()">Отправить</button>
+        <div id="chatMessages" style="flex:1; display:flex; flex-direction:column; gap:10px; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:6px 2px;"></div>
+        <div class="chat-pill-bar">
+          <input id="chatInput" placeholder="Сообщение..." onkeydown="if(event.key==='Enter') sendMessage()" />
+          <button class="small" style="border-radius:999px; width:38px; height:38px; padding:0; display:flex; align-items:center; justify-content:center; font-size:17px;" onclick="sendMessage()">↑</button>
         </div>
       </div>
     </div>
@@ -196,6 +409,33 @@
     let allUsers = [];
     let selectedRecipients = []; // [{id, label}]
 
+    function toggleTheme() {
+      const isDark = document.body.classList.toggle('dark');
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      document.getElementById('themeBtn').textContent = isDark ? '☀️' : '🌙';
+    }
+    if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      document.body.classList.add('dark');
+      document.getElementById('themeBtn').textContent = '☀️';
+    }
+
+    function onPhotoSelected() {
+      const file = document.getElementById('photoInput').files[0];
+      if (!file) return;
+      document.getElementById('photoLabel').textContent = `📷 ${file.name}`;
+      document.getElementById('photoClear').classList.remove('hidden');
+      const prev = document.getElementById('photoPreview');
+      prev.src = URL.createObjectURL(file);
+      prev.classList.remove('hidden');
+    }
+
+    function clearPhoto() {
+      document.getElementById('photoInput').value = '';
+      document.getElementById('photoLabel').textContent = '📷 Прикрепить фото (галерея / камера / файлы)';
+      document.getElementById('photoClear').classList.add('hidden');
+      document.getElementById('photoPreview').classList.add('hidden');
+    }
+
     const api = async (path, opts = {}) => {
       const headers = opts.headers || {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -206,6 +446,30 @@
       if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
       return res.json();
     };
+
+    function setAuthMode(mode) {
+      document.getElementById('authTabLogin').classList.toggle('active', mode === 'login');
+      document.getElementById('authTabReg').classList.toggle('active', mode === 'register');
+      document.getElementById('loginForm').classList.toggle('hidden', mode !== 'login');
+      document.getElementById('registerForm').classList.toggle('hidden', mode !== 'register');
+    }
+
+    async function registerUser() {
+      const full_name = document.getElementById('regName').value.trim();
+      const loginVal = document.getElementById('regLogin').value.trim();
+      const password = document.getElementById('regPassword').value;
+      const role = document.getElementById('regRole').value;
+      const subtitle = document.getElementById('regSubtitle').value.trim();
+      if (!full_name || !loginVal || !password) return alert('Заполните ФИО, логин и пароль');
+      const data = await api('/api/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ full_name, login: loginVal, password, role, subtitle }),
+      });
+      token = data.access_token;
+      localStorage.setItem('token', token);
+      currentUser = data.user;
+      await initApp();
+    }
 
     function quickLogin(u) {
       document.getElementById('loginInput').value = u;
@@ -245,6 +509,7 @@
         document.getElementById('appView').classList.remove('hidden');
         document.getElementById('logoutBtn').classList.remove('hidden');
         await loadDirectories();
+        await loadTickets(currentDirection);
       } catch {
         logout();
       }
@@ -286,10 +551,14 @@
 
     function updateClassLetters() {
       const num = document.getElementById('classNumSelect').value;
-      const matching = allUsers.filter(u => u.role === 'student' && u.full_name.startsWith(num + ' '));
+      const matching = allUsers.filter(u => {
+        if (u.role !== 'student') return false;
+        const m = u.full_name.match(/^(\d+)/);
+        return m && m[1] === num;
+      });
       document.getElementById('classLetterSelect').innerHTML = matching
         .map(u => {
-          const letter = u.full_name.replace(/^\d+\s*/, '').replace(/\s*класс$/, '');
+          const letter = u.full_name.replace(/^\d+\s*/, '').replace(/\s*класс$/i, '').trim();
           return `<option value="${u.id}">${letter || u.full_name}</option>`;
         })
         .join('');
@@ -363,9 +632,16 @@
       selectedRecipients = [];
       renderSelectedRecipients();
       document.getElementById('descInput').value = '';
-      document.getElementById('photoInput').value = '';
+      clearPhoto();
       alert(`Отправлено заявок: ${targets.length}`);
     }
+
+    const STATUS_LABELS = {
+      new: 'Новая',
+      in_progress: 'В работе',
+      done: 'Готово',
+      cancelled: 'Отменена',
+    };
 
     async function loadTickets(dir) {
       currentDirection = dir;
@@ -377,22 +653,29 @@
         list.innerHTML = '<div class="card muted">Пока нет заявок</div>';
         return;
       }
-      list.innerHTML = items.map(t => `
-        <div class="card">
-          <div class="between">
-            <strong>#${t.id} • Каб. ${t.room.number}</strong>
-            <span class="badge ${t.status}">${t.status}</span>
+      list.innerHTML = items.map(t => {
+        const lastMsg = t.last_message
+          ? `<div style="background:rgba(37,99,235,0.06); padding:8px 10px; border-radius:12px; font-size:13px;">
+               <span class="muted">${t.last_message.sender.full_name}:</span> ${t.last_message.text || '(голосовое)'}
+             </div>`
+          : `<div class="muted" style="font-size:12px;">Нет сообщений — нажмите, чтобы открыть чат</div>`;
+        return `
+          <div class="card ticket-card" onclick="openChat(${t.id})">
+            <div class="between">
+              <strong>#${t.id} • Каб. ${t.room.number}</strong>
+              <span class="badge ${t.status}">${STATUS_LABELS[t.status] || t.status}</span>
+            </div>
+            <div class="muted">${dir === 'to_me' ? 'От: ' + t.author.full_name : 'Кому: ' + t.recipient.full_name}</div>
+            ${t.description ? `<div>${t.description}</div>` : ''}
+            ${t.attachments.map(a => `<img class="preview" src="${a.file_url}" />`).join('')}
+            ${lastMsg}
+            <div class="row">
+              <button class="small secondary" onclick="event.stopPropagation(); setStatus(${t.id}, 'in_progress')">В работу</button>
+              <button class="small secondary" onclick="event.stopPropagation(); setStatus(${t.id}, 'done')">Готово</button>
+            </div>
           </div>
-          <div class="muted">${dir === 'to_me' ? 'От: ' + t.author.full_name : 'Кому: ' + t.recipient.full_name}</div>
-          ${t.description ? `<div>${t.description}</div>` : ''}
-          ${t.attachments.map(a => `<img class="preview" src="${a.file_url}" />`).join('')}
-          <div class="row">
-            <button class="small secondary" onclick="openChat(${t.id})">Чат</button>
-            <button class="small secondary" onclick="setStatus(${t.id}, 'in_progress')">В работу</button>
-            <button class="small secondary" onclick="setStatus(${t.id}, 'done')">Готово</button>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     async function setStatus(id, status) {
@@ -402,19 +685,30 @@
 
     async function openChat(id) {
       activeTicketId = id;
-      document.getElementById('chatTitle').textContent = `Чат по заявке #${id}`;
-      document.getElementById('chatBox').classList.remove('hidden');
-      const msgs = await api(`/api/tickets/${id}/messages`);
-      document.getElementById('chatMessages').innerHTML = msgs.map(m => `
-        <div class="msg ${m.sender.id === currentUser.id ? 'mine' : 'other'}">
-          <div style="font-size:11px; opacity:.75;">${m.sender.full_name}</div>
-          <div>${m.text || '(голосовое)'}</div>
-        </div>
-      `).join('');
+      const box = document.getElementById('chatBox');
+      box.classList.add('open');
+      const [ticket, msgs] = await Promise.all([
+        api(`/api/tickets/${id}`),
+        api(`/api/tickets/${id}/messages`),
+      ]);
+      const peer = ticket.author.id === currentUser.id ? ticket.recipient : ticket.author;
+      document.getElementById('chatTitle').textContent = `Заявка #${ticket.id} • Каб. ${ticket.room.number}`;
+      document.getElementById('chatSubtitle').textContent = `${peer.full_name} • в сети`;
+      const container = document.getElementById('chatMessages');
+      container.innerHTML = msgs.map(m => {
+        const time = new Date(m.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        return `
+          <div class="msg ${m.sender.id === currentUser.id ? 'mine' : 'other'}">
+            <div>${m.text || '(голосовое)'}</div>
+            <div class="msg-time">${time}</div>
+          </div>
+        `;
+      }).join('');
+      container.scrollTop = container.scrollHeight;
     }
 
     function closeChat() {
-      document.getElementById('chatBox').classList.add('hidden');
+      document.getElementById('chatBox').classList.remove('open');
       activeTicketId = null;
     }
 

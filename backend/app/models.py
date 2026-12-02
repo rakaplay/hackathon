@@ -70,6 +70,10 @@ class Ticket(Base):
         "TicketMessage", back_populates="ticket", cascade="all, delete-orphan"
     )
 
+    @property
+    def last_message(self) -> "TicketMessage | None":
+        return self.messages[-1] if self.messages else None
+
 
 class TicketAttachment(Base):
     __tablename__ = "ticket_attachments"

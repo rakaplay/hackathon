@@ -72,6 +72,7 @@ class TicketOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     attachments: list[AttachmentOut] = []
+    last_message: "MessageOut | None" = None
 
 
 class MessageCreate(BaseModel):
