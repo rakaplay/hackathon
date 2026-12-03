@@ -8,21 +8,37 @@
   <title>Школьный Помощник — Test UI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,400,0..1,0" rel="stylesheet" />
   <style>
     :root {
-      --bg: #eef2f9;
-      --card: rgba(255, 255, 255, 0.62);
-      --text: #0f172a;
-      --muted: #64748b;
-      --primary: #007aff;
-      --primary-soft: rgba(0, 122, 255, 0.12);
-      --border: rgba(255, 255, 255, 0.7);
-      --radius: 24px;
+      --md-surface: #f8f9fa;
+      --md-surface-container-low: #f1f3f6;
+      --md-surface-container: #eaeef4;
+      --md-surface-container-high: #e2e7ef;
+      --md-on-surface: #1a1c1e;
+      --md-on-surface-variant: #44474e;
+      --md-primary: #1a73e8;
+      --md-on-primary: #ffffff;
+      --md-secondary-container: #d3e3fd;
+      --md-on-secondary-container: #041e49;
+      --md-outline-variant: #c4c6d0;
+      --radius: 28px;
+    }
+    .md-icon {
+      font-family: 'Material Symbols Rounded';
+      font-weight: normal;
+      font-style: normal;
+      font-size: 20px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
     }
     * {
       box-sizing: border-box;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Google Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       -webkit-tap-highlight-color: transparent;
       touch-action: manipulation;
     }
@@ -35,13 +51,8 @@
       -webkit-overflow-scrolling: touch;
     }
     body {
-      background:
-        radial-gradient(at 15% 10%, rgba(56, 189, 248, 0.28) 0px, transparent 50%),
-        radial-gradient(at 85% 15%, rgba(167, 139, 250, 0.24) 0px, transparent 50%),
-        radial-gradient(at 75% 85%, rgba(52, 211, 153, 0.24) 0px, transparent 50%),
-        radial-gradient(at 20% 80%, rgba(96, 165, 250, 0.22) 0px, transparent 50%),
-        #eef2f9;
-      color: var(--text);
+      background: var(--md-surface);
+      color: var(--md-on-surface);
       min-height: 100dvh;
       display: flex;
       justify-content: center;
@@ -49,9 +60,7 @@
     .phone {
       width: 100%;
       height: 100dvh;
-      background: rgba(255, 255, 255, 0.42);
-      backdrop-filter: blur(28px) saturate(190%);
-      -webkit-backdrop-filter: blur(28px) saturate(190%);
+      background: transparent;
       padding: 18px 16px env(safe-area-inset-bottom, 16px);
       display: flex;
       flex-direction: column;
@@ -76,7 +85,12 @@
       button { padding: 13px 18px; }
       button.small { padding: 8px 14px; font-size: 14px; }
       .badge { font-size: 12px; padding: 4px 10px; }
-      #appView {
+      #loginView {
+        max-width: 400px;
+        width: 100%;
+        margin: auto;
+      }
+      #appView:not(.hidden) {
         display: grid !important;
         grid-template-columns: 460px 1fr;
         gap: 24px;
@@ -106,25 +120,16 @@
     h2 { font-size: 17px; }
     .muted { color: var(--muted); font-size: 13px; }
     .card {
-      background: var(--card);
-      backdrop-filter: blur(18px) saturate(180%);
-      -webkit-backdrop-filter: blur(18px) saturate(180%);
-      border: 1px solid var(--border);
-      box-shadow:
-        0 8px 28px rgba(15, 23, 42, 0.06),
-        inset 0 1px 0 rgba(255, 255, 255, 0.85),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.3);
-      border-radius: 22px;
-      padding: 14px;
+      background: var(--md-surface-container-low);
+      border: none;
+      border-radius: var(--radius);
+      padding: 18px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
     }
     body.dark .card {
-      box-shadow:
-        0 10px 30px rgba(0, 0, 0, 0.35),
-        inset 0 1px 0 rgba(255, 255, 255, 0.14),
-        inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+      box-shadow: none;
     }
     .ticket-card {
       cursor: pointer;
@@ -138,19 +143,22 @@
     }
     input, select, textarea {
       width: 100%;
-      padding: 10px 12px;
-      border: 1px solid var(--border);
-      background: #f9fafb;
+      padding: 12px 14px;
+      border: 1px solid var(--md-outline-variant);
+      border-radius: 14px;
+      background: var(--md-surface);
+      color: var(--md-on-surface);
       outline: none;
     }
-    input:focus, select:focus, textarea:focus { border-color: var(--primary); background: #fff; }
+    input:focus, select:focus, textarea:focus { border-color: var(--md-primary); border-width: 2px; padding: 11px 13px; }
     button {
       border: none;
-      padding: 11px 14px;
+      border-radius: 999px;
+      padding: 12px 20px;
       font-weight: 600;
       cursor: pointer;
-      background: var(--primary);
-      color: #fff;
+      background: var(--md-primary);
+      color: var(--md-on-primary);
       user-select: none;
       will-change: transform, opacity;
       transform: translateZ(0);
@@ -158,46 +166,42 @@
     }
     button:hover { opacity: 0.92; }
     button:active { transform: scale(0.97) translateZ(0); opacity: 0.88; }
-    button.secondary { background: var(--primary-soft); color: var(--primary); }
-    button.small { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+    button.secondary { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+    button.small { padding: 8px 14px; font-size: 13px; border-radius: 999px; }
     .row { display: flex; gap: 8px; align-items: center; }
     .between { display: flex; justify-content: space-between; align-items: center; }
     .tabs {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 4px;
-      background: rgba(255, 255, 255, 0.45);
-      backdrop-filter: blur(16px) saturate(180%);
-      -webkit-backdrop-filter: blur(16px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.6);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      background: var(--md-surface-container);
       padding: 4px;
       border-radius: 999px;
     }
-    .tab { background: transparent; color: var(--muted); padding: 8px; font-size: 13px; border-radius: 999px; }
+    .tab { background: transparent; color: var(--md-on-surface-variant); padding: 9px; font-size: 13px; border-radius: 999px; }
     .tab.active {
-      background: rgba(255, 255, 255, 0.92);
-      color: var(--text);
-      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08), inset 0 1px 0 #fff;
+      background: var(--md-secondary-container);
+      color: var(--md-on-secondary-container);
+      box-shadow: none;
     }
     .badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1; }
     .badge.in_progress { background: #dcfce7; color: #15803d; }
     .badge.done { background: #f3f4f6; color: #374151; }
     body.dark {
-      --bg: #070b14;
-      --card: rgba(24, 30, 44, 0.68);
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --primary: #0a84ff;
-      --primary-soft: rgba(10, 132, 255, 0.18);
-      --border: rgba(255, 255, 255, 0.14);
-      background:
-        radial-gradient(at 15% 10%, rgba(14, 165, 233, 0.22) 0px, transparent 50%),
-        radial-gradient(at 85% 15%, rgba(139, 92, 246, 0.22) 0px, transparent 50%),
-        radial-gradient(at 75% 85%, rgba(16, 185, 129, 0.18) 0px, transparent 50%),
-        #070b14;
+      --md-surface: #111318;
+      --md-surface-container-low: #191c20;
+      --md-surface-container: #1f2228;
+      --md-surface-container-high: #292c33;
+      --md-on-surface: #e2e2e9;
+      --md-on-surface-variant: #c4c6d0;
+      --md-primary: #a8c7fa;
+      --md-on-primary: #062e6f;
+      --md-secondary-container: #33445e;
+      --md-on-secondary-container: #d3e3fd;
+      --md-outline-variant: #44474e;
+      background: var(--md-surface);
     }
-    body.dark .phone { background: rgba(15, 20, 32, 0.55); }
+    body.dark .phone { background: transparent; }
     body.dark input, body.dark select, body.dark textarea {
       background: rgba(255, 255, 255, 0.08);
       color: var(--text);
@@ -222,15 +226,17 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 14px;
-      border-radius: 16px;
-      border: 1px dashed rgba(0, 122, 255, 0.45);
-      background: var(--primary-soft);
-      color: var(--primary);
-      font-weight: 600;
+      padding: 12px 16px;
+      border-radius: 18px;
+      border: none;
+      background: var(--md-surface-container-high);
+      color: var(--md-on-surface);
+      font-weight: 500;
       font-size: 14px;
       cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
     }
+    .photo-picker:active { transform: scale(0.985) translateZ(0); }
     .hidden { display: none !important; }
     img.preview { width: 100%; max-height: 180px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
     .msg { padding: 10px 14px; border-radius: 18px; font-size: 14px; line-height: 1.35; max-width: 82%; box-shadow: 0 2px 8px rgba(15,23,42,0.04); }
@@ -242,7 +248,7 @@
       inset: 0;
       width: 100%;
       height: 100dvh;
-      background: radial-gradient(circle at bottom right, #e0f2fe, #f8fafc 50%, #ecfdf5);
+      background: var(--md-surface);
       z-index: 50;
       display: flex;
       flex-direction: column;
@@ -263,13 +269,10 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      background: rgba(255, 255, 255, 0.78);
-      backdrop-filter: blur(20px) saturate(180%);
-      -webkit-backdrop-filter: blur(20px) saturate(180%);
-      border: 1px solid var(--border);
+      background: var(--md-surface-container-high);
+      border: none;
       border-radius: 999px;
       padding: 6px 6px 6px 18px;
-      box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.5);
     }
     .chat-pill-bar input {
       border: none !important;
@@ -280,14 +283,20 @@
   </style>
 </head>
 <body>
+  <svg style="display:none;" aria-hidden="true">
+    <filter id="glass-refraction" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="2" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="4" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </svg>
   <div class="phone">
     <div class="between">
       <div>
-        <h1>🏫 Школьный Помощник</h1>
+        <h1>Школьный Помощник</h1>
         <div id="userInfo" class="muted">Не авторизован</div>
       </div>
       <div class="row">
-        <button id="themeBtn" class="small secondary" onclick="toggleTheme()">🌙</button>
+        <button id="themeBtn" class="small secondary" onclick="toggleTheme()"><span class="md-icon" id="themeIcon">dark_mode</span></button>
         <button id="logoutBtn" class="small secondary hidden" onclick="logout()">Выйти</button>
       </div>
     </div>
@@ -356,11 +365,14 @@
         <select id="roomSelect"></select>
         <label class="muted">Что случилось? (необязательно)</label>
         <textarea id="descInput" rows="2" placeholder="Например: нет мела у доски"></textarea>
-        <label class="muted">Фото (необязательно, сожмётся в WebP)</label>
+        <label class="muted">Фото (необязательно)</label>
         <input id="photoInput" type="file" accept="image/*" class="hidden" onchange="onPhotoSelected()" />
         <div class="photo-picker" onclick="document.getElementById('photoInput').click()">
-          <span id="photoLabel">📷 Прикрепить фото (галерея / камера / файлы)</span>
-          <span id="photoClear" class="hidden" onclick="event.stopPropagation(); clearPhoto()">✕</span>
+          <span class="row" style="gap:10px;">
+            <span class="md-icon" style="color:var(--md-primary);">add_photo_alternate</span>
+            <span id="photoLabel">Прикрепить фото</span>
+          </span>
+          <span id="photoClear" class="md-icon hidden" onclick="event.stopPropagation(); clearPhoto()">close</span>
         </div>
         <img id="photoPreview" class="preview hidden" />
         <button onclick="createTicket()">Отправить заявку</button>
@@ -386,7 +398,7 @@
       <!-- CHAT (SEPARATE SCREEN) -->
       <div id="chatBox" class="chat-screen">
         <div class="row" style="gap:12px;">
-          <button class="small" style="background:#fff; color:var(--text); border:1px solid var(--border); border-radius:999px; padding:8px 14px;" onclick="closeChat()">← Назад</button>
+          <button class="small secondary" style="border-radius:999px; width:40px; height:40px; padding:0;" onclick="closeChat()"><span class="md-icon">arrow_back</span></button>
           <div>
             <div id="chatTitle" style="font-weight:700; font-size:15px;">Заявка</div>
             <div id="chatSubtitle" style="font-size:12px; color:#16a34a; font-weight:500;">в сети</div>
@@ -395,7 +407,7 @@
         <div id="chatMessages" style="flex:1; display:flex; flex-direction:column; gap:10px; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:6px 2px;"></div>
         <div class="chat-pill-bar">
           <input id="chatInput" placeholder="Сообщение..." onkeydown="if(event.key==='Enter') sendMessage()" />
-          <button class="small" style="border-radius:999px; width:38px; height:38px; padding:0; display:flex; align-items:center; justify-content:center; font-size:17px;" onclick="sendMessage()">↑</button>
+          <button class="small" style="border-radius:999px; width:40px; height:40px; padding:0; display:flex; align-items:center; justify-content:center;" onclick="sendMessage()"><span class="md-icon">arrow_upward</span></button>
         </div>
       </div>
     </div>
@@ -412,17 +424,17 @@
     function toggleTheme() {
       const isDark = document.body.classList.toggle('dark');
       localStorage.setItem('theme', isDark ? 'dark' : 'light');
-      document.getElementById('themeBtn').textContent = isDark ? '☀️' : '🌙';
+      document.getElementById('themeIcon').textContent = isDark ? 'light_mode' : 'dark_mode';
     }
     if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
       document.body.classList.add('dark');
-      document.getElementById('themeBtn').textContent = '☀️';
+      document.getElementById('themeIcon').textContent = 'light_mode';
     }
 
     function onPhotoSelected() {
       const file = document.getElementById('photoInput').files[0];
       if (!file) return;
-      document.getElementById('photoLabel').textContent = `📷 ${file.name}`;
+      document.getElementById('photoLabel').textContent = file.name;
       document.getElementById('photoClear').classList.remove('hidden');
       const prev = document.getElementById('photoPreview');
       prev.src = URL.createObjectURL(file);
@@ -431,7 +443,7 @@
 
     function clearPhoto() {
       document.getElementById('photoInput').value = '';
-      document.getElementById('photoLabel').textContent = '📷 Прикрепить фото (галерея / камера / файлы)';
+      document.getElementById('photoLabel').textContent = 'Прикрепить фото';
       document.getElementById('photoClear').classList.add('hidden');
       document.getElementById('photoPreview').classList.add('hidden');
     }
