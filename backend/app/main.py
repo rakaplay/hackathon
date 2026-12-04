@@ -18,17 +18,12 @@ from app.seed import seed_demo_data
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
     with engine.begin() as conn:
-        ticket_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(tickets)"))}
-        if "share_token" not in ticket_cols:
+        cols = {row[1] for row in conn.execute(text("PRAGMA table_info(tickets)"))}
+        if "share_token" not in cols:
             conn.execute(text("ALTER TABLE tickets ADD COLUMN share_token VARCHAR(64)"))
-        user_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(users)"))}
-        if "is_active" not in user_cols:
-            conn.execute(text("ALTER TABLE users ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1"))
-        if "academic_year" not in user_cols:
-            conn.execute(text("ALTER TABLE users ADD COLUMN academic_year VARCHAR(16)"))
-        room_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(rooms)"))}
-        if "is_active" not in room_cols:
-            conn.execute(text("ALTER TABLE rooms ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1"))
+        msg_cols = {row[1] for row in conn.execute(text("PRAGMA table_info(ticket_messages)"))}
+        if "image_url" not in msg_cols:
+            conn.execute(text("ALTER TABLE ticket_messages ADD COLUMN image_url VARCHAR(255)"))
     with SessionLocal() as db:
         seed_demo_data(db)
     yield
@@ -51,6 +46,7 @@ app.include_router(auth.router)
 app.include_router(directory.router)
 app.include_router(tickets.router)
 app.include_router(chat.router)
+app.include_router(chat.ws_router)
 app.include_router(settings_router.router)
 app.include_router(schedule.router)
 app.include_router(reports.public)

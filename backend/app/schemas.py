@@ -123,6 +123,7 @@ class MessageOut(BaseModel):
     text: str | None = None
     voice_url: str | None = None
     voice_duration_sec: int | None = None
+    image_url: str | None = None
     created_at: datetime
 
 
@@ -164,3 +165,4 @@ class TeacherActivationOut(BaseModel):
     user: UserOut
     status: str
     created_at: datetime
+
