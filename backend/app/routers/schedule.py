@@ -1,5 +1,7 @@
 import json
 import re
+import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Any
 
@@ -13,8 +15,9 @@ from app.security import get_current_user, hash_password
 
 router = APIRouter(prefix="/api/schedule", tags=["schedule"])
 
-DEFAULT_NIKA_URL = "https://lyceum.nstu.ru/rasp/nika_data_02122026_192126.js"
 SCHEDULE_PAGE_URL = "https://lyceum.nstu.ru/rasp/m.schedule.html"
+_NIKA_SCRIPT_RE = re.compile(r"""src=["']([^"']*nika_data_[^"']+\.js)["']""", re.IGNORECASE)
+_USER_AGENT = "Mozilla/5.0 (compatible; SchoolHelper/1.0)"
 
 _TRANSLIT = {
     "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "е": "e", "ё": "e",
@@ -38,15 +41,64 @@ def _slugify(text: str) -> str:
     return slug or "user"
 
 
-def _fetch_nika_data(url: str = DEFAULT_NIKA_URL) -> dict[str, Any]:
+def _decode_bytes(raw: bytes, charset: str | None = None) -> str:
+    """Decode HTTP response bytes using declared charset, UTF-8, or Windows-1251."""
+    candidates: list[str] = []
+    for enc in (charset, "utf-8-sig", "utf-8", "cp1251"):
+        if enc and enc.lower() not in candidates:
+            candidates.append(enc.lower())
+    for enc in candidates:
+        try:
+            return raw.decode(enc)
+        except (LookupError, UnicodeDecodeError):
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
+def _format_http_error(exc: Exception) -> str:
+    """Fix mojibake in urllib HTTPError reason phrases (latin-1 -> utf-8/cp1251)."""
+    if isinstance(exc, urllib.error.HTTPError):
+        reason = exc.reason or ""
+        try:
+            raw_reason = reason.encode("latin-1")
+            try:
+                reason = raw_reason.decode("utf-8")
+            except UnicodeDecodeError:
+                reason = raw_reason.decode("cp1251")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            pass
+        return f"HTTP Error {exc.code}: {reason}"
+    return str(exc)
+
+
+def _fetch_text(url: str) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        charset = resp.headers.get_content_charset() if resp.headers else None
+        return _decode_bytes(resp.read(), charset)
+
+
+def _discover_nika_url() -> str:
+    """Fetch SCHEDULE_PAGE_URL and extract the current nika_data_*.js script URL."""
+    html = _fetch_text(SCHEDULE_PAGE_URL)
+    match = _NIKA_SCRIPT_RE.search(html)
+    if not match:
+        raise ValueError("На странице расписания не найдена ссылка на файл nika_data_*.js")
+    return urllib.parse.urljoin(SCHEDULE_PAGE_URL, match.group(1))
+
+
+def _fetch_nika_data(url: str | None = None) -> tuple[dict[str, Any], str]:
     try:
-        raw = urllib.request.urlopen(url, timeout=10).read().decode("utf-8-sig")
+        resolved_url = url.strip() if url and url.strip() else _discover_nika_url()
+        raw = _fetch_text(resolved_url)
+        if "var NIKA=" not in raw:
+            raise ValueError("Некорректный формат файла расписания (не найден var NIKA=)")
         json_part = raw.split("var NIKA=", 1)[1].rstrip(";\r\n ")
-        return json.loads(json_part)
+        return json.loads(json_part), resolved_url
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"Не удалось загрузить расписание: {exc}",
+            detail=f"Не удалось загрузить расписание: {_format_http_error(exc)}",
         ) from exc
 
 
@@ -87,10 +139,11 @@ def _format_class_name(raw_class: str) -> str:
 
 
 @router.get("/overview")
-def get_schedule_overview(url: str = Query(default=DEFAULT_NIKA_URL)):
+def get_schedule_overview(url: str | None = Query(default=None)):
     """Return parsed teachers, classes, rooms, and lesson times from NIKA."""
-    data = _fetch_nika_data(url)
+    data, resolved_url = _fetch_nika_data(url)
     return {
+        "source_url": resolved_url,
         "export_date": data.get("EXPORT_DATE"),
         "export_time": data.get("EXPORT_TIME"),
         "teachers": data.get("TEACHERS", {}),
@@ -103,12 +156,12 @@ def get_schedule_overview(url: str = Query(default=DEFAULT_NIKA_URL)):
 
 @router.post("/sync")
 def sync_schedule_to_db(
-    url: str = Query(default=DEFAULT_NIKA_URL),
+    url: str | None = Query(default=None),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
     """Sync rooms, teachers, and classes from NIKA schedule into the local database."""
-    data = _fetch_nika_data(url)
+    data, resolved_url = _fetch_nika_data(url)
     rooms_added = 0
     users_added = 0
 
@@ -175,6 +228,7 @@ def sync_schedule_to_db(
     db.commit()
     return {
         "status": "synced",
+        "source_url": resolved_url,
         "rooms_added": rooms_added,
         "users_added": users_added,
     }
