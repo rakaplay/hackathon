@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import ExpressiveLoader from './ExpressiveLoader';
+import PhotoCarouselModal from './PhotoCarouselModal';
 
 const STATUS_LABELS = {
   new: 'Новая',
@@ -11,6 +13,7 @@ const STATUS_LABELS = {
 export default function SharedTicketView({ shareToken }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [gallery, setGallery] = useState(null);
 
   useEffect(() => {
     api(`/api/tickets/shared/${encodeURIComponent(shareToken)}`, { anonymous: true })
@@ -19,7 +22,11 @@ export default function SharedTicketView({ shareToken }) {
   }, [shareToken]);
 
   if (error) return <div className="card" role="alert">{error}</div>;
-  if (!data) return <div className="card muted">Загрузка заявки...</div>;
+  if (!data) return (
+    <div className="card" style={{ alignItems: 'center', padding: 28 }}>
+      <ExpressiveLoader contained size="md" label="Загрузка заявки..." />
+    </div>
+  );
 
   const { ticket, messages } = data;
   return (
@@ -32,8 +39,14 @@ export default function SharedTicketView({ shareToken }) {
         От: {ticket.author.full_name} → Кому: {ticket.recipient.full_name}
       </div>
       {ticket.description && <div>{ticket.description}</div>}
-      {ticket.attachments?.map((a) => (
-        <img key={a.id} className="preview" src={a.file_url} alt="Вложение к заявке" />
+      {ticket.attachments?.map((a, idx) => (
+        <img
+          key={a.id}
+          className="preview"
+          src={a.file_url}
+          alt="Вложение к заявке"
+          onClick={() => setGallery({ images: ticket.attachments, index: idx })}
+        />
       ))}
       <hr style={{ border: 'none', borderTop: '1px solid var(--md-outline-variant)', width: '100%' }} />
       <strong>Чат ({messages.length})</strong>
@@ -49,6 +62,13 @@ export default function SharedTicketView({ shareToken }) {
             </div>
           ))}
         </div>
+      )}
+      {gallery && (
+        <PhotoCarouselModal
+          images={gallery.images}
+          initialIndex={gallery.index}
+          onClose={() => setGallery(null)}
+        />
       )}
     </div>
   );

@@ -58,6 +58,11 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Неверный логин или пароль",
         )
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Аккаунт архивирован. Обратитесь к администратору.",
+        )
     token = create_access_token(user)
     return TokenResponse(access_token=token, user=UserOut.model_validate(user))
 
@@ -100,9 +105,32 @@ def change_password(
 def list_schedule_teachers(db: Session = Depends(get_db)):
     return list(db.scalars(
         select(User)
-        .where(User.role == UserRole.TEACHER.value, User.password_hash == "")
+        .where(User.role == UserRole.TEACHER.value, User.password_hash == "", User.is_active.is_(True))
         .order_by(User.full_name)
     ))
+
+
+@router.get("/schedule-classes")
+def list_schedule_classes(db: Session = Depends(get_db)):
+    """Return active classes synced from the schedule, sorted by grade and letter."""
+    import re
+    rows = list(db.scalars(
+        select(User)
+        .where(
+            User.role == UserRole.STUDENT.value,
+            User.subtitle == "Класс (из расписания)",
+            User.is_active.is_(True),
+        )
+    ))
+    parsed = []
+    for u in rows:
+        m = re.match(r"^(\d+)\s*«?([А-ЯЁA-Z])»?", u.full_name, re.IGNORECASE)
+        grade = m.group(1) if m else ""
+        letter = m.group(2).upper() if m else ""
+        label = f"{grade}{letter}" if grade and letter else u.full_name
+        parsed.append({"id": u.id, "full_name": u.full_name, "grade": grade, "letter": letter, "label": label})
+    parsed.sort(key=lambda item: (int(item["grade"]) if item["grade"].isdigit() else 999, item["letter"], item["full_name"]))
+    return parsed
 
 
 @router.post("/teacher-request", status_code=status.HTTP_201_CREATED)

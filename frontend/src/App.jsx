@@ -11,6 +11,14 @@ import ProfileView from './components/ProfileView';
 import AnonymousReportView from './components/AnonymousReportView';
 import AdminView from './components/AdminView';
 import SharedTicketView from './components/SharedTicketView';
+import ExpressiveLoader from './components/ExpressiveLoader';
+
+const STATUS_LABELS = {
+  new: 'Новая',
+  in_progress: 'В работе',
+  done: 'Готово',
+  cancelled: 'Отменена',
+};
 
 export default function App() {
   const [isDark, setIsDark] = useState(() => {
@@ -33,7 +41,52 @@ export default function App() {
   const [direction, setDirection] = useState('to_me');
   const [chatTicketId, setChatTicketId] = useState(null);
   const [installPrompt, setInstallPrompt] = useState(null);
+  const [snackbar, setSnackbar] = useState(null);
+  const [notifPrefs, setNotifPrefs] = useState(null);
   const ticketsReqRef = useRef(0);
+  const snackTimerRef = useRef(null);
+  const prevSnapRef = useRef(null);
+  const userRef = useRef(null);
+  const chatIdRef = useRef(null);
+  const notifPrefsRef = useRef(null);
+
+  userRef.current = user;
+  chatIdRef.current = chatTicketId;
+  notifPrefsRef.current = notifPrefs;
+
+  function showSnackbar(text, ticketId = null) {
+    setSnackbar({ text, ticketId });
+    if (snackTimerRef.current) clearTimeout(snackTimerRef.current);
+    snackTimerRef.current = setTimeout(() => setSnackbar(null), 4500);
+  }
+
+  function notifyTicketEvent(title, body, ticketId) {
+    const prefs = notifPrefsRef.current;
+    if (prefs && !prefs.push_enabled) return;
+    if (prefs?.dnd_after_19 && new Date().getHours() >= 19) return;
+
+    showSnackbar(body ? `${title} — ${body}` : title, ticketId);
+
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      const opts = { body, icon: '/icon-192.png', tag: `ticket-${ticketId}` };
+      if (navigator.serviceWorker?.controller) {
+        navigator.serviceWorker.ready
+          .then((reg) => reg.showNotification(title, opts))
+          .catch(() => {});
+      } else {
+        try {
+          const n = new Notification(title, opts);
+          n.onclick = () => {
+            window.focus();
+            if (ticketId) setChatTicketId(ticketId);
+            n.close();
+          };
+        } catch {
+          // ignore on browsers that require SW for Notification
+        }
+      }
+    }
+  }
 
   useEffect(() => {
     applyMd3Theme(seedColor, isDark);
@@ -69,18 +122,67 @@ export default function App() {
     setRooms(r);
   }
 
-  async function loadTickets(dir = direction) {
+  async function loadTickets(dir = direction, { preserveDir = false } = {}) {
     const reqId = ++ticketsReqRef.current;
-    setDirection(dir);
+    if (!preserveDir) setDirection(dir);
     try {
       const [toMe, fromMe] = await Promise.all([
         api('/api/tickets?direction=to_me'),
         api('/api/tickets?direction=from_me'),
       ]);
-      if (reqId === ticketsReqRef.current) {
-        setTicketsByDir({ to_me: toMe, from_me: fromMe });
-        setSessionError('');
+      if (reqId !== ticketsReqRef.current) return;
+
+      const prevSnap = prevSnapRef.current;
+      const nextSnap = {
+        to_me: new Map(toMe.map((t) => [t.id, { status: t.status, msgId: t.last_message?.id || 0 }])),
+        from_me: new Map(fromMe.map((t) => [t.id, { status: t.status, msgId: t.last_message?.id || 0 }])),
+      };
+
+      if (prevSnap && userRef.current) {
+        const prefs = notifPrefsRef.current;
+        const meId = userRef.current.id;
+        for (const t of toMe) {
+          if (!prevSnap.to_me.has(t.id) && (!prefs || prefs.new_tickets_to_me)) {
+            notifyTicketEvent(
+              `Новая заявка #${t.id} • Каб. ${t.room.number}`,
+              `От: ${t.author.full_name}${t.description ? ` — ${t.description}` : ''}`,
+              t.id
+            );
+          }
+        }
+        const seenEvents = new Set();
+        for (const [list, map] of [[toMe, prevSnap.to_me], [fromMe, prevSnap.from_me]]) {
+          for (const t of list) {
+            const old = map.get(t.id);
+            if (!old || seenEvents.has(t.id)) continue;
+            if (old.status !== t.status && (!prefs || prefs.chat_messages)) {
+              seenEvents.add(t.id);
+              notifyTicketEvent(
+                `Заявка #${t.id} • ${STATUS_LABELS[t.status] || t.status}`,
+                `Каб. ${t.room.number}`,
+                t.id
+              );
+            } else if (
+              t.last_message &&
+              t.last_message.id !== old.msgId &&
+              t.last_message.sender.id !== meId &&
+              chatIdRef.current !== t.id &&
+              (!prefs || prefs.chat_messages)
+            ) {
+              seenEvents.add(t.id);
+              notifyTicketEvent(
+                `Сообщение по заявке #${t.id}`,
+                `${t.last_message.sender.full_name}: ${t.last_message.text || '(голосовое)'}`,
+                t.id
+              );
+            }
+          }
+        }
       }
+
+      prevSnapRef.current = nextSnap;
+      setTicketsByDir({ to_me: toMe, from_me: fromMe });
+      setSessionError('');
     } catch (err) {
       if (reqId === ticketsReqRef.current) {
         setSessionError(err.message);
@@ -90,14 +192,30 @@ export default function App() {
 
   async function startSession(me) {
     setSessionError('');
+    prevSnapRef.current = null;
     try {
-      await Promise.all([loadDirectories(), loadTickets('to_me')]);
+      const [prefs] = await Promise.all([
+        api('/api/settings/notifications').catch(() => null),
+        loadDirectories(),
+        loadTickets('to_me'),
+      ]);
+      if (prefs) setNotifPrefs(prefs);
     } catch (err) {
       setSessionError(err.message);
     } finally {
       setUser(me);
     }
   }
+
+  useEffect(() => {
+    if (!user) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadTickets(direction, { preserveDir: true });
+      }
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [user, direction]);
 
   useEffect(() => {
     registerWebMcpTools({ onRefreshTickets: () => loadTickets() });
@@ -124,6 +242,8 @@ export default function App() {
   function logout() {
     setToken('');
     setUser(null);
+    setNotifPrefs(null);
+    prevSnapRef.current = null;
     setTab('create');
     setChatTicketId(null);
     setSessionError('');
@@ -139,7 +259,13 @@ export default function App() {
   }
 
   if (authChecking) {
-    return <div className="app-shell" aria-busy="true" aria-label="Загрузка приложения" />;
+    return (
+      <div className="app-shell">
+        <div className="md-loader-screen">
+          <ExpressiveLoader contained size="lg" label="Загрузка..." />
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -171,25 +297,50 @@ export default function App() {
           )}
           <button
             type="button"
-            className="small secondary icon-btn"
+            className="small header-action-btn"
             onClick={() => setIsDark((d) => !d)}
             title="Переключить тему"
             aria-label={isDark ? 'Включить светлую тему' : 'Включить тёмную тему'}
           >
-            <span className="md-icon">{isDark ? 'light_mode' : 'dark_mode'}</span>
+            <span className="md-icon" style={{ fontSize: 20 }}>{isDark ? 'light_mode' : 'dark_mode'}</span>
           </button>
           {user && (
             <>
-              <button type="button" className="small secondary"
-                onClick={() => { setChatTicketId(null); setTab(tab === 'profile' ? 'create' : 'profile'); }}>
-                {tab === 'profile' ? 'К заявкам' : 'Настройки'}
+              <button
+                type="button"
+                className={`small header-action-btn ${tab === 'profile' ? 'is-active' : ''}`}
+                aria-label={tab === 'profile' ? 'К заявкам' : 'Настройки'}
+                title={tab === 'profile' ? 'К заявкам' : 'Настройки'}
+                onClick={() => { setChatTicketId(null); setTab(tab === 'profile' ? 'create' : 'profile'); }}
+              >
+                <span className="md-icon" style={{ fontSize: 20 }}>
+                  {tab === 'profile' ? 'arrow_back' : 'settings'}
+                </span>
+                <span className="hide-mobile">{tab === 'profile' ? 'К заявкам' : 'Настройки'}</span>
               </button>
-              {user.role === 'admin' && <button type="button" className="small secondary"
-                onClick={() => { setChatTicketId(null); setTab(tab === 'admin' ? 'create' : 'admin'); }}>
-                {tab === 'admin' ? 'К заявкам' : 'Админка'}
-              </button>}
-              <button type="button" className="small secondary" onClick={logout}>
-                Выйти
+              {user.role === 'admin' && (
+                <button
+                  type="button"
+                  className={`small header-action-btn ${tab === 'admin' ? 'is-active' : ''}`}
+                  aria-label={tab === 'admin' ? 'К заявкам' : 'Админка'}
+                  title={tab === 'admin' ? 'К заявкам' : 'Админка'}
+                  onClick={() => { setChatTicketId(null); setTab(tab === 'admin' ? 'create' : 'admin'); }}
+                >
+                  <span className="md-icon" style={{ fontSize: 20 }}>
+                    {tab === 'admin' ? 'arrow_back' : 'admin_panel_settings'}
+                  </span>
+                  <span className="hide-mobile">{tab === 'admin' ? 'К заявкам' : 'Админка'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="small header-action-btn"
+                aria-label="Выйти"
+                title="Выйти"
+                onClick={logout}
+              >
+                <span className="md-icon" style={{ fontSize: 20 }}>logout</span>
+                <span className="hide-mobile">Выйти</span>
               </button>
             </>
           )}
@@ -225,6 +376,8 @@ export default function App() {
           onSeedColorChange={setSeedColor}
           isDark={isDark}
           onToggleDark={() => setIsDark((d) => !d)}
+          notifPrefs={notifPrefs}
+          onNotifPrefsChange={setNotifPrefs}
         />
       ) : tab === 'admin' && user.role === 'admin' ? (
         <AdminView rooms={rooms} onRoomsChanged={loadDirectories} />
@@ -237,7 +390,7 @@ export default function App() {
               currentUserId={user.id}
               visible={tab === 'create'}
               onCreated={async (count) => {
-                alert(`Отправлено заявок: ${count}`);
+                showSnackbar(`Отправлено заявок: ${count}`);
                 await loadTickets('from_me');
               }}
             />
@@ -300,6 +453,27 @@ export default function App() {
         currentUser={user}
         onClose={() => setChatTicketId(null)}
       />
+      {snackbar && (
+        <div className="md-snackbar" role="status" aria-live="polite">
+          <span>{snackbar.text}</span>
+          {snackbar.ticketId ? (
+            <button
+              type="button"
+              className="md-snackbar-close"
+              onClick={() => {
+                setChatTicketId(snackbar.ticketId);
+                setSnackbar(null);
+              }}
+            >
+              Открыть
+            </button>
+          ) : (
+            <button type="button" className="md-snackbar-close" onClick={() => setSnackbar(null)}>
+              ОК
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

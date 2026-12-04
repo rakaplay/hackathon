@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PhotoCarouselModal from './PhotoCarouselModal';
 
 const STATUS_LABELS = {
   new: 'Новая',
@@ -18,6 +19,7 @@ export default function TicketsView({
   visible,
 }) {
   const [search, setSearch] = useState('');
+  const [gallery, setGallery] = useState(null);
 
   const filtered = search.trim()
     ? tickets.filter((t) => {
@@ -37,7 +39,7 @@ export default function TicketsView({
       style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
     >
       <div className="tickets-toolbar">
-        <div className="tabs" role="tablist" aria-label="Фильтр заявок" style={{ gridTemplateColumns: '1fr 1fr' }}>
+        <div className="tabs" role="tablist" aria-label="Фильтр заявок">
           <button
             type="button"
             role="tab"
@@ -85,8 +87,17 @@ export default function TicketsView({
               {direction === 'to_me' ? `От: ${t.author.full_name}` : `Кому: ${t.recipient.full_name}`}
             </div>
             {t.description && <div>{t.description}</div>}
-            {t.attachments.map((a) => (
-              <img key={a.id} className="preview" src={a.file_url} alt="attachment" />
+            {t.attachments.map((a, idx) => (
+              <img
+                key={a.id}
+                className="preview"
+                src={a.file_url}
+                alt="attachment"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setGallery({ images: t.attachments, index: idx });
+                }}
+              />
             ))}
             {t.last_message ? (
               <div
@@ -105,31 +116,45 @@ export default function TicketsView({
                 Нет сообщений — нажмите, чтобы открыть чат
               </div>
             )}
-            <div className="row">
+            <div className="btn-group">
               <button
                 type="button"
-                className="small secondary"
+                className={`small secondary ${t.status === 'in_progress' ? 'is-current' : ''}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   onStatusChange(t.id, 'in_progress');
                 }}
               >
-                В работу
+                <span className="row" style={{ gap: 5 }}>
+                  <span className="md-icon" style={{ fontSize: 16 }}>play_arrow</span>
+                  <span>В работу</span>
+                </span>
               </button>
               <button
                 type="button"
-                className="small tertiary"
+                className={`small tertiary ${t.status === 'done' ? 'is-current' : ''}`}
                 onClick={(e) => {
                   e.stopPropagation();
                   onStatusChange(t.id, 'done');
                 }}
               >
-                Готово
+                <span className="row" style={{ gap: 5 }}>
+                  <span className="md-icon" style={{ fontSize: 16 }}>check_circle</span>
+                  <span>Готово</span>
+                </span>
               </button>
             </div>
           </div>
           ))}
         </div>
+      )}
+
+      {gallery && (
+        <PhotoCarouselModal
+          images={gallery.images}
+          initialIndex={gallery.index}
+          onClose={() => setGallery(null)}
+        />
       )}
     </div>
   );

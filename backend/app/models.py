@@ -32,6 +32,7 @@ class Room(Base):
     number: Mapped[str] = mapped_column(String(32), unique=True, index=True)
     floor: Mapped[int] = mapped_column(Integer, index=True)
     title: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
 
 
 class User(Base):
@@ -44,6 +45,8 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(32), default=UserRole.TEACHER.value, index=True)
     subtitle: Mapped[str] = mapped_column(String(128), default="")
     default_room_id: Mapped[int | None] = mapped_column(ForeignKey("rooms.id"), nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
+    academic_year: Mapped[str | None] = mapped_column(String(16), nullable=True)
 
     default_room: Mapped[Room | None] = relationship("Room")
 

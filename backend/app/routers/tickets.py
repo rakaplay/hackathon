@@ -24,9 +24,10 @@ def create_ticket(
     current_user: User = Depends(get_current_user),
 ):
     recipient = db.get(User, payload.recipient_id)
-    if recipient is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Получатель не найден")
-    if db.get(Room, payload.room_id) is None:
+    if recipient is None or not recipient.is_active:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Получатель не найден или неактивен")
+    room = db.get(Room, payload.room_id)
+    if room is None or not room.is_active:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Кабинет не найден")
 
     ticket = Ticket(

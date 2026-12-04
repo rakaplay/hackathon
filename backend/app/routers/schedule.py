@@ -3,6 +3,7 @@ import re
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -167,6 +168,12 @@ def get_schedule_overview(url: str | None = Query(default=None), _: User = Depen
     }
 
 
+def _current_academic_year() -> str:
+    now = datetime.now(timezone.utc)
+    start = now.year if now.month >= 8 else now.year - 1
+    return f"{start}-{start + 1}"
+
+
 @router.post("/sync")
 def sync_schedule_to_db(
     url: str | None = Query(default=None),
@@ -175,23 +182,45 @@ def sync_schedule_to_db(
 ):
     """Sync rooms, teachers, and classes from NIKA schedule into the local database."""
     data, resolved_url = _fetch_nika_data(url)
+    academic_year = _current_academic_year()
     rooms_added = 0
-    users_added = 0
+    teachers_added = 0
+    classes_added = 0
+    reactivated = 0
+    deactivated = 0
 
-    existing_rooms = {r.number for r in db.scalars(select(Room)).all()}
+    existing_rooms = {r.number: r for r in db.scalars(select(Room)).all()}
     for room_num in data.get("ROOMS", {}).values():
         num, floor, title = _format_room(room_num)
-        if num and num not in existing_rooms:
-            db.add(Room(number=num, floor=floor, title=title))
-            existing_rooms.add(num)
+        if not num:
+            continue
+        room = existing_rooms.get(num)
+        if room is None:
+            room = Room(number=num, floor=floor, title=title, is_active=True)
+            db.add(room)
+            existing_rooms[num] = room
             rooms_added += 1
+        elif not room.is_active:
+            room.is_active = True
+            reactivated += 1
 
-    existing_logins = {u.login for u in db.scalars(select(User)).all()}
-    existing_names = {u.full_name for u in db.scalars(select(User)).all()}
+    all_users = list(db.scalars(select(User)).all())
+    existing_logins = {u.login for u in all_users}
+    users_by_name = {u.full_name: u for u in all_users}
 
+    nika_teacher_names: set[str] = set()
     for teacher_name in data.get("TEACHERS", {}).values():
         name = _format_teacher_name(teacher_name)
-        if not name or name in existing_names:
+        if not name:
+            continue
+        nika_teacher_names.add(name)
+        existing = users_by_name.get(name)
+        if existing is not None:
+            if not existing.is_active:
+                existing.is_active = True
+                reactivated += 1
+            if existing.subtitle == "Учитель (из расписания)":
+                existing.academic_year = academic_year
             continue
         base_login = _slugify(name)
         login = base_login
@@ -205,17 +234,29 @@ def sync_schedule_to_db(
             full_name=name,
             role=UserRole.TEACHER.value,
             subtitle="Учитель (из расписания)",
+            is_active=True,
+            academic_year=academic_year,
         )
         db.add(user)
         db.flush()
         db.add(NotificationSettings(user_id=user.id))
         existing_logins.add(login)
-        existing_names.add(name)
-        users_added += 1
+        users_by_name[name] = user
+        teachers_added += 1
 
+    nika_class_names: set[str] = set()
     for class_name in data.get("CLASSES", {}).values():
         name = _format_class_name(class_name)
-        if not name or name in existing_names:
+        if not name:
+            continue
+        nika_class_names.add(name)
+        existing = users_by_name.get(name)
+        if existing is not None:
+            if not existing.is_active:
+                existing.is_active = True
+                reactivated += 1
+            if existing.subtitle == "Класс (из расписания)":
+                existing.academic_year = academic_year
             continue
         base_login = f"class_{_slugify(str(class_name))}"
         login = base_login
@@ -229,18 +270,36 @@ def sync_schedule_to_db(
             full_name=name,
             role=UserRole.STUDENT.value,
             subtitle="Класс (из расписания)",
+            is_active=True,
+            academic_year=academic_year,
         )
         db.add(user)
         db.flush()
         db.add(NotificationSettings(user_id=user.id))
         existing_logins.add(login)
-        existing_names.add(name)
-        users_added += 1
+        users_by_name[name] = user
+        classes_added += 1
+
+    # Deactivate schedule-only teachers and classes that are no longer in NIKA
+    for user in all_users:
+        if not user.is_active or user.password_hash:
+            continue
+        if user.subtitle == "Учитель (из расписания)" and user.full_name not in nika_teacher_names:
+            user.is_active = False
+            deactivated += 1
+        elif user.subtitle == "Класс (из расписания)" and user.full_name not in nika_class_names:
+            user.is_active = False
+            deactivated += 1
 
     db.commit()
     return {
         "status": "synced",
+        "academic_year": academic_year,
         "source_url": resolved_url,
         "rooms_added": rooms_added,
-        "users_added": users_added,
+        "teachers_added": teachers_added,
+        "classes_added": classes_added,
+        "users_added": teachers_added + classes_added,
+        "reactivated": reactivated,
+        "deactivated": deactivated,
     }

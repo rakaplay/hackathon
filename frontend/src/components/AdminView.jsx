@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import { api } from '../api';
 
@@ -17,6 +18,45 @@ const metrics = {
   new_anonymous_reports: 'Новые анонимные обращения',
 };
 
+const DANGER_ACTIONS = [
+  {
+    key: 'advance-year',
+    endpoint: '/api/admin/danger/advance-year',
+    title: 'Перевести учеников на новый учебный год (+1 класс)',
+    description: 'У активных учеников номер класса увеличится на 1 (8А → 9А), 11-е классы и прошлогодние классы из расписания будут архивированы.',
+    buttonLabel: 'Перевести год',
+    confirmWord: 'ПОДТВЕРДИТЬ',
+    severe: false,
+  },
+  {
+    key: 'archive-schedule',
+    endpoint: '/api/admin/danger/archive-schedule',
+    title: 'Архивировать неактивированные записи расписания',
+    description: 'Скроет всех неактивированных учителей и классы из расписания (история заявок сохранится).',
+    buttonLabel: 'Архивировать',
+    confirmWord: '',
+    severe: false,
+  },
+  {
+    key: 'close-open-tickets',
+    endpoint: '/api/admin/danger/close-open-tickets',
+    title: 'Закрыть все открытые заявки и обращения',
+    description: 'Все заявки и анонимные обращения со статусом «Новая» или «В работе» будут переведены в «Готово».',
+    buttonLabel: 'Закрыть все',
+    confirmWord: '',
+    severe: false,
+  },
+  {
+    key: 'purge-tickets',
+    endpoint: '/api/admin/danger/purge-tickets',
+    title: 'Удалить всю историю заявок, чатов и обращений',
+    description: 'Необратимо удалит все заявки, переписки, вложения и анонимные обращения. Аккаунты и кабинеты сохранятся.',
+    buttonLabel: 'Удалить всё',
+    confirmWord: 'УДАЛИТЬ',
+    severe: true,
+  },
+];
+
 export default function AdminView({ rooms, onRoomsChanged }) {
   const [stats, setStats] = useState(null);
   const [reports, setReports] = useState([]);
@@ -33,6 +73,9 @@ export default function AdminView({ rooms, onRoomsChanged }) {
   const [linkNotice, setLinkNotice] = useState('');
   const [teacherRequests, setTeacherRequests] = useState([]);
   const [generatedAccounts, setGeneratedAccounts] = useState([]);
+  const [dangerPending, setDangerPending] = useState(null);
+  const [dangerConfirmText, setDangerConfirmText] = useState('');
+  const [dangerNotice, setDangerNotice] = useState('');
   const localOnly = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
   const link = room && !localOnly ? new URL(`/?report=${encodeURIComponent(room)}`, window.location.origin).href : '';
 
@@ -468,6 +511,110 @@ export default function AdminView({ rooms, onRoomsChanged }) {
         </article>)}
         {hasMore && <button type="button" disabled={busy} onClick={() => load(filter, reports.at(-1).id)}>Показать ещё</button>}
       </div>
+
+      <div className="card account-form danger-zone">
+        <h2 className="danger-title">
+          <span className="md-icon" style={{ fontSize: 22 }}>warning</span>
+          <span>Красная зона (действия высокого риска)</span>
+        </h2>
+        <div className="muted">
+          Операции меняют или удаляют данные массово. Перед выполнением требуется подтверждение.
+        </div>
+        {dangerNotice && <p role="status">{dangerNotice}</p>}
+        {DANGER_ACTIONS.map((act) => (
+          <div key={act.key} className="danger-item">
+            <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>{act.title}</div>
+              <div className="muted">{act.description}</div>
+            </div>
+            <button
+              type="button"
+              className={`small ${act.severe ? 'danger-btn' : 'danger-tonal-btn'}`}
+              disabled={busy}
+              onClick={() => {
+                setDangerConfirmText('');
+                setDangerNotice('');
+                setDangerPending(act);
+              }}
+            >
+              {act.buttonLabel}
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {dangerPending && createPortal(
+        <div
+          className="md-dialog-backdrop"
+          role="presentation"
+          onClick={() => !busy && setDangerPending(null)}
+        >
+          <div
+            className="md-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label={dangerPending.title}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="danger-title">
+              <span className="md-icon" style={{ fontSize: 22 }}>warning</span>
+              <span>{dangerPending.title}</span>
+            </h3>
+            <p className="muted" style={{ margin: 0 }}>{dangerPending.description}</p>
+            {dangerPending.confirmWord && (
+              <label style={{ display: 'grid', gap: 6 }}>
+                <span>
+                  Введите <strong>{dangerPending.confirmWord}</strong> для подтверждения:
+                </span>
+                <input
+                  autoFocus
+                  value={dangerConfirmText}
+                  onChange={(e) => setDangerConfirmText(e.target.value)}
+                  placeholder={dangerPending.confirmWord}
+                />
+              </label>
+            )}
+            <div className="row" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
+              <button
+                type="button"
+                className="small secondary"
+                disabled={busy}
+                onClick={() => setDangerPending(null)}
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                className="small danger-btn"
+                disabled={
+                  busy ||
+                  (dangerPending.confirmWord &&
+                    dangerConfirmText.trim().toUpperCase() !== dangerPending.confirmWord)
+                }
+                onClick={async () => {
+                  setBusy(true);
+                  setError('');
+                  try {
+                    const res = await api(dangerPending.endpoint, { method: 'POST' });
+                    setDangerPending(null);
+                    setDangerConfirmText('');
+                    setDangerNotice(`Выполнено: ${Object.entries(res).map(([k, v]) => `${k}: ${v}`).join(', ')}`);
+                    await Promise.all([load(), onRoomsChanged?.()]);
+                  } catch (err) {
+                    setError(err.message);
+                    setDangerPending(null);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                {dangerPending.buttonLabel}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </section>
   );
 }

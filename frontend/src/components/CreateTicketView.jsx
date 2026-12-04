@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '../api';
 
 function getClassNum(u) {
@@ -17,6 +18,8 @@ export default function CreateTicketView({ users, rooms, currentUserId, visible,
   const [photo, setPhoto] = useState(null);
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
+  const [teacherModalOpen, setTeacherModalOpen] = useState(false);
+  const [teacherQuery, setTeacherQuery] = useState('');
   const fileRef = useRef(null);
 
   const teachers = useMemo(() => {
@@ -37,6 +40,16 @@ export default function CreateTicketView({ users, rooms, currentUserId, visible,
   );
 
   const activeTeacherId = teacherId || (teachers[0]?.id ? String(teachers[0].id) : '');
+  const activeTeacher = teachers.find((x) => String(x.id) === activeTeacherId) || null;
+  const filteredTeachers = useMemo(() => {
+    const q = teacherQuery.trim().toLowerCase();
+    if (!q) return teachers;
+    return teachers.filter(
+      (u) =>
+        u.full_name.toLowerCase().includes(q) ||
+        (u.subtitle || '').toLowerCase().includes(q)
+    );
+  }, [teachers, teacherQuery]);
   const activeClassUserId = classUserId || (classLetters[0]?.id ? String(classLetters[0].id) : '');
   const activeRoomId = roomId || (rooms[0]?.id ? String(rooms[0].id) : '');
 
@@ -98,7 +111,7 @@ export default function CreateTicketView({ users, rooms, currentUserId, visible,
       <h2>Новая заявка</h2>
       {error && <p role="alert">{error}</p>}
       <label className="muted">Кому</label>
-      <div className="tabs" role="tablist" aria-label="Тип получателя" style={{ gridTemplateColumns: '1fr 1fr' }}>
+      <div className="tabs" role="tablist" aria-label="Тип получателя">
         <button
           type="button"
           role="tab"
@@ -121,22 +134,37 @@ export default function CreateTicketView({ users, rooms, currentUserId, visible,
 
       {recipientMode === 'teachers' ? (
         <div className="row">
-          <select aria-label="Выберите учителя или службу" value={activeTeacherId} onChange={(e) => setTeacherId(e.target.value)} style={{ flex: 1, minWidth: 0 }}>
-            {teachers.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.full_name} {u.subtitle ? `— ${u.subtitle}` : ''}
-              </option>
-            ))}
-          </select>
           <button
             type="button"
-            className="small secondary"
+            className="picker-trigger"
+            aria-label="Выбрать учителя или службу"
             onClick={() => {
-              const u = teachers.find((x) => String(x.id) === activeTeacherId);
-              if (u) addRecipient(u.id, u.full_name);
+              setTeacherQuery('');
+              setTeacherModalOpen(true);
             }}
           >
-            + Добавить
+            <span className="picker-trigger-text">
+              {activeTeacher
+                ? `${activeTeacher.full_name}${activeTeacher.subtitle ? ` — ${activeTeacher.subtitle}` : ''}`
+                : 'Выберите учителя или службу'}
+            </span>
+            <span className="md-icon" style={{ fontSize: 20, color: 'var(--md-on-surface-variant)' }}>
+              search
+            </span>
+          </button>
+          <button
+            type="button"
+            className="small secondary add-recipient-btn"
+            aria-label="Добавить получателя"
+            title="Добавить получателя"
+            onClick={() => {
+              if (activeTeacher) addRecipient(activeTeacher.id, activeTeacher.full_name);
+            }}
+          >
+            <span className="row" style={{ gap: 4 }}>
+              <span className="md-icon" style={{ fontSize: 18 }}>add</span>
+              <span className="hide-mobile">Добавить</span>
+            </span>
           </button>
         </div>
       ) : (
@@ -163,13 +191,18 @@ export default function CreateTicketView({ users, rooms, currentUserId, visible,
           </select>
           <button
             type="button"
-            className="small secondary"
+            className="small secondary add-recipient-btn"
+            aria-label="Добавить получателя"
+            title="Добавить получателя"
             onClick={() => {
               const u = classLetters.find((x) => String(x.id) === activeClassUserId);
               if (u) addRecipient(u.id, u.full_name);
             }}
           >
-            + Добавить
+            <span className="row" style={{ gap: 4 }}>
+              <span className="md-icon" style={{ fontSize: 18 }}>add</span>
+              <span className="hide-mobile">Добавить</span>
+            </span>
           </button>
         </div>
       )}
@@ -177,14 +210,16 @@ export default function CreateTicketView({ users, rooms, currentUserId, visible,
       {selected.length > 0 && (
         <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
           {selected.map((r) => (
-            <span
+            <button
               key={r.id}
-              className="badge"
-              style={{ cursor: 'pointer' }}
+              type="button"
+              className="chip"
+              aria-label={`Удалить ${r.label}`}
               onClick={() => setSelected((prev) => prev.filter((x) => x.id !== r.id))}
             >
-              {r.label} ✕
-            </span>
+              <span>{r.label}</span>
+              <span className="md-icon" style={{ fontSize: 16 }}>close</span>
+            </button>
           ))}
         </div>
       )}
@@ -207,7 +242,6 @@ export default function CreateTicketView({ users, rooms, currentUserId, visible,
         placeholder="Например: нет мела у доски"
       />
 
-      <label className="muted">Фото (необязательно)</label>
       <input
         ref={fileRef}
         type="file"
@@ -218,7 +252,7 @@ export default function CreateTicketView({ users, rooms, currentUserId, visible,
       <div className="photo-picker" onClick={() => fileRef.current?.click()}>
         <span className="row" style={{ gap: 10 }}>
           <span className="md-icon" style={{ color: 'var(--md-primary)' }}>add_photo_alternate</span>
-          <span>{photo ? photo.name : 'Прикрепить фото'}</span>
+          <span>{photo ? photo.name : 'Прикрепить фото (необязательно)'}</span>
         </span>
         {photo && (
           <span
@@ -238,6 +272,70 @@ export default function CreateTicketView({ users, rooms, currentUserId, visible,
       <button type="submit" disabled={sending}>
         {sending ? 'Отправка...' : 'Отправить заявку'}
       </button>
+
+      {teacherModalOpen && createPortal(
+        <div
+          className="md-dialog-backdrop"
+          role="presentation"
+          onClick={() => setTeacherModalOpen(false)}
+        >
+          <div
+            className="md-dialog md-dialog-wide"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Выбор учителя или службы"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="between">
+              <h3>Выбор учителя / службы</h3>
+              <button
+                type="button"
+                className="small icon-btn secondary"
+                aria-label="Закрыть окно выбора"
+                onClick={() => setTeacherModalOpen(false)}
+              >
+                <span className="md-icon">close</span>
+              </button>
+            </div>
+            <input
+              type="search"
+              value={teacherQuery}
+              onChange={(e) => setTeacherQuery(e.target.value)}
+              placeholder="Поиск по ФИО или должности..."
+              aria-label="Поиск учителя по ФИО или должности"
+            />
+            <div className="md-dialog-list md-dialog-grid">
+              {filteredTeachers.length === 0 ? (
+                <div className="muted" style={{ padding: '12px 4px' }}>Ничего не найдено</div>
+              ) : (
+                filteredTeachers.map((u) => {
+                  const isActive = String(u.id) === activeTeacherId;
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      className={`md-list-item ${isActive ? 'active' : ''}`}
+                      onClick={() => {
+                        setTeacherId(String(u.id));
+                        setTeacherModalOpen(false);
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {u.full_name}
+                        </div>
+                        {u.subtitle && <div className="md-list-item-sub">{u.subtitle}</div>}
+                      </div>
+                      {isActive && <span className="md-icon" style={{ fontSize: 18 }}>check</span>}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </form>
   );
 }

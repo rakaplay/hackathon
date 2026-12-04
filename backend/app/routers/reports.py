@@ -1,3 +1,4 @@
+import re
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -12,6 +13,7 @@ from app.models import (
     Room,
     TeacherActivationRequest,
     Ticket,
+    TicketAttachment,
     TicketMessage,
     TicketStatus,
     User,
@@ -92,6 +94,7 @@ def update_report(report_id: int, payload: TicketStatusUpdate, db: Session = Dep
 def stats(db: Session = Depends(get_db)):
     accounts = dict(db.execute(
         select(User.role, func.count()).where(
+            User.is_active.is_(True),
             User.password_hash != "",
             User.subtitle.not_in(["Учитель (из расписания)", "Класс (из расписания)"]),
             User.role.in_([UserRole.STUDENT.value, UserRole.TEACHER.value]),
@@ -111,12 +114,17 @@ def stats(db: Session = Depends(get_db)):
 @admin.get("/teacher-links")
 def list_teacher_links(db: Session = Depends(get_db)):
     schedule_teachers = list(db.scalars(
-        select(User).where(User.role == UserRole.TEACHER.value, User.password_hash == "").order_by(User.full_name)
+        select(User).where(
+            User.role == UserRole.TEACHER.value,
+            User.password_hash == "",
+            User.is_active.is_(True),
+        ).order_by(User.full_name)
     ))
     real_teachers = list(db.scalars(
         select(User).where(
             User.role.in_([UserRole.TEACHER.value, UserRole.STAFF.value, UserRole.ADMIN.value]),
             User.password_hash != "",
+            User.is_active.is_(True),
         ).order_by(User.full_name)
     ))
     return {
@@ -201,7 +209,7 @@ def generate_teacher_accounts(db: Session = Depends(get_db)):
     alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     teachers = list(db.scalars(
         select(User)
-        .where(User.role == UserRole.TEACHER.value, User.password_hash == "")
+        .where(User.role == UserRole.TEACHER.value, User.password_hash == "", User.is_active.is_(True))
         .order_by(User.full_name)
     ))
     created = []
@@ -227,3 +235,89 @@ def generate_teacher_accounts(db: Session = Depends(get_db)):
         )
     db.commit()
     return {"created": created}
+
+
+@admin.post("/danger/advance-year")
+def danger_advance_academic_year(db: Session = Depends(get_db)):
+    """Promote active student accounts by 1 grade, archive 11th grade graduates, and archive old schedule classes."""
+    students = list(db.scalars(
+        select(User).where(
+            User.role == UserRole.STUDENT.value,
+            User.password_hash != "",
+            User.is_active.is_(True),
+        )
+    ))
+    promoted = 0
+    graduated = 0
+    for student in students:
+        m = re.match(r"^\s*(\d+)\s*(.*)$", student.subtitle or "")
+        if not m:
+            continue
+        grade = int(m.group(1))
+        suffix = m.group(2).strip()
+        if grade >= 11:
+            student.is_active = False
+            graduated += 1
+        elif 1 <= grade < 11:
+            student.subtitle = f"{grade + 1}{suffix}"
+            promoted += 1
+
+    res_sched = db.execute(
+        update(User)
+        .where(
+            User.role == UserRole.STUDENT.value,
+            User.password_hash == "",
+            User.subtitle == "Класс (из расписания)",
+            User.is_active.is_(True),
+        )
+        .values(is_active=False)
+    )
+    db.commit()
+    return {
+        "promoted": promoted,
+        "graduated": graduated,
+        "schedule_classes_archived": res_sched.rowcount or 0,
+    }
+
+
+@admin.post("/danger/archive-schedule")
+def danger_archive_schedule_entries(db: Session = Depends(get_db)):
+    """Archive all unactivated schedule-only teachers and classes."""
+    res = db.execute(
+        update(User)
+        .where(User.password_hash == "", User.is_active.is_(True))
+        .values(is_active=False)
+    )
+    db.commit()
+    return {"archived": res.rowcount or 0}
+
+
+@admin.post("/danger/close-open-tickets")
+def danger_close_open_tickets(db: Session = Depends(get_db)):
+    """Mark all open tickets and anonymous reports as done."""
+    open_statuses = [TicketStatus.NEW.value, TicketStatus.IN_PROGRESS.value]
+    t_res = db.execute(
+        update(Ticket).where(Ticket.status.in_(open_statuses)).values(status=TicketStatus.DONE.value)
+    )
+    r_res = db.execute(
+        update(AnonymousReport).where(AnonymousReport.status.in_(open_statuses)).values(status=TicketStatus.DONE.value)
+    )
+    db.commit()
+    return {
+        "tickets_closed": t_res.rowcount or 0,
+        "reports_closed": r_res.rowcount or 0,
+    }
+
+
+@admin.post("/danger/purge-tickets")
+def danger_purge_tickets(db: Session = Depends(get_db)):
+    """Delete all tickets, messages, attachments, and anonymous reports (keeps users and rooms)."""
+    db.execute(delete(TicketAttachment))
+    db.execute(delete(TicketMessage))
+    t_res = db.execute(delete(Ticket))
+    r_res = db.execute(delete(AnonymousReport))
+    db.commit()
+    return {
+        "tickets_deleted": t_res.rowcount or 0,
+        "reports_deleted": r_res.rowcount or 0,
+    }

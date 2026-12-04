@@ -17,7 +17,7 @@ def list_recipients(
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    stmt = select(User)
+    stmt = select(User).where(User.is_active.is_(True))
     if role:
         stmt = stmt.where(User.role == role)
     if q:
@@ -33,7 +33,7 @@ def list_rooms(
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    stmt = select(Room)
+    stmt = select(Room).where(Room.is_active.is_(True))
     if floor is not None:
         stmt = stmt.where(Room.floor == floor)
     if q:

@@ -24,6 +24,30 @@ export default function ChatDrawer({ ticketId, currentUser, onClose }) {
     return () => { active = false; };
   }, [ticketId]);
 
+  useEffect(() => {
+    if (!ticketId) return;
+    let active = true;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      api(`/api/tickets/${ticketId}/messages`)
+        .then((msgs) => {
+          if (!active) return;
+          setMessages((prev) => {
+            if (prev.length === msgs.length && prev.at(-1)?.id === msgs.at(-1)?.id) return prev;
+            setTimeout(() => {
+              if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+            }, 20);
+            return msgs;
+          });
+        })
+        .catch(() => {});
+    }, 4000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [ticketId]);
+
   async function send() {
     const trimmed = text.trim();
     if (!trimmed || !ticketId) return;
