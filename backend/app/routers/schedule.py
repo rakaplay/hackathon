@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import NotificationSettings, Room, User, UserRole
-from app.security import get_current_user, hash_password
+from app.security import get_current_user, require_admin
 
 router = APIRouter(prefix="/api/schedule", tags=["schedule"])
 
@@ -71,11 +71,24 @@ def _format_http_error(exc: Exception) -> str:
     return str(exc)
 
 
+def _validate_schedule_url(url: str) -> None:
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "https" or parsed.netloc.lower() != urllib.parse.urlsplit(SCHEDULE_PAGE_URL).netloc:
+        raise ValueError("Разрешены только HTTPS-ссылки на сайт расписания лицея")
+
+
+class ScheduleRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _validate_schedule_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _fetch_text(url: str) -> str:
+    _validate_schedule_url(url)
     req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
-    with urllib.request.urlopen(req, timeout=10) as resp:
+    with urllib.request.build_opener(ScheduleRedirect()).open(req, timeout=10) as resp:
         charset = resp.headers.get_content_charset() if resp.headers else None
-        return _decode_bytes(resp.read(), charset)
+        return _decode_bytes(resp.read(5_000_001), charset)
 
 
 def _discover_nika_url() -> str:
@@ -139,7 +152,7 @@ def _format_class_name(raw_class: str) -> str:
 
 
 @router.get("/overview")
-def get_schedule_overview(url: str | None = Query(default=None)):
+def get_schedule_overview(url: str | None = Query(default=None), _: User = Depends(get_current_user)):
     """Return parsed teachers, classes, rooms, and lesson times from NIKA."""
     data, resolved_url = _fetch_nika_data(url)
     return {
@@ -158,7 +171,7 @@ def get_schedule_overview(url: str | None = Query(default=None)):
 def sync_schedule_to_db(
     url: str | None = Query(default=None),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(require_admin),
 ):
     """Sync rooms, teachers, and classes from NIKA schedule into the local database."""
     data, resolved_url = _fetch_nika_data(url)
@@ -175,7 +188,6 @@ def sync_schedule_to_db(
 
     existing_logins = {u.login for u in db.scalars(select(User)).all()}
     existing_names = {u.full_name for u in db.scalars(select(User)).all()}
-    default_pw = hash_password("123456")
 
     for teacher_name in data.get("TEACHERS", {}).values():
         name = _format_teacher_name(teacher_name)
@@ -189,7 +201,7 @@ def sync_schedule_to_db(
             idx += 1
         user = User(
             login=login,
-            password_hash=default_pw,
+            password_hash="",
             full_name=name,
             role=UserRole.TEACHER.value,
             subtitle="Учитель (из расписания)",
@@ -213,7 +225,7 @@ def sync_schedule_to_db(
             idx += 1
         user = User(
             login=login,
-            password_hash=default_pw,
+            password_hash="",
             full_name=name,
             role=UserRole.STUDENT.value,
             subtitle="Класс (из расписания)",

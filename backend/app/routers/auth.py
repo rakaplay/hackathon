@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import NotificationSettings, User
-from app.schemas import LoginRequest, RegisterRequest, TokenResponse, UserOut
+from app.schemas import LoginRequest, PasswordUpdate, ProfileUpdate, RegisterRequest, TokenResponse, UserOut
 from app.security import create_access_token, get_current_user, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -12,11 +13,13 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
-    if db.scalar(select(User.id).where(User.login == payload.login)) is not None:
+    if payload.login.lower() == "admin" or db.scalar(select(User.id).where(User.login == payload.login)) is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Пользователь с таким логином уже существует",
         )
+    if payload.subtitle in {"Учитель (из расписания)", "Класс (из расписания)"}:
+        raise HTTPException(422, "Эта подпись зарезервирована")
     user = User(
         login=payload.login,
         password_hash=hash_password(payload.password),
@@ -25,26 +28,61 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         subtitle=payload.subtitle,
     )
     db.add(user)
-    db.flush()
-    db.add(NotificationSettings(user_id=user.id))
-    db.commit()
+    try:
+        db.flush()
+        db.add(NotificationSettings(user_id=user.id))
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if db.scalar(select(User.id).where(User.login == payload.login)) is None:
+            raise
+        raise HTTPException(409, "Пользователь с таким логином уже существует") from exc
     db.refresh(user)
-    token = create_access_token(user.id)
+    token = create_access_token(user)
     return TokenResponse(access_token=token, user=UserOut.model_validate(user))
 
 
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.login == payload.login))
-    if user is None or not verify_password(payload.password, user.password_hash):
+    if user is None or not user.password_hash or not verify_password(payload.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Неверный логин или пароль",
         )
-    token = create_access_token(user.id)
+    token = create_access_token(user)
     return TokenResponse(access_token=token, user=UserOut.model_validate(user))
 
 
 @router.get("/me", response_model=UserOut)
 def me(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+@router.patch("/me", response_model=UserOut)
+def update_profile(
+    payload: ProfileUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if payload.subtitle in {"Учитель (из расписания)", "Класс (из расписания)"}:
+        raise HTTPException(422, "Эта подпись зарезервирована")
+    current_user.full_name = payload.full_name
+    current_user.subtitle = payload.subtitle
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+
+@router.post("/me/password", response_model=TokenResponse)
+def change_password(
+    payload: PasswordUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not verify_password(payload.current_password, current_user.password_hash):
+        raise HTTPException(400, "Текущий пароль указан неверно")
+    current_user.password_hash = hash_password(payload.new_password)
+    db.commit()
+    db.refresh(current_user)
+    return TokenResponse(access_token=create_access_token(current_user), user=UserOut.model_validate(current_user))

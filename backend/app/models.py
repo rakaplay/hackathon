@@ -75,6 +75,18 @@ class Ticket(Base):
         return self.messages[-1] if self.messages else None
 
 
+class AnonymousReport(Base):
+    __tablename__ = "anonymous_reports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"), index=True)
+    description: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(32), default=TicketStatus.NEW.value, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    room: Mapped[Room] = relationship("Room")
+
+
 class TicketAttachment(Base):
     __tablename__ = "ticket_attachments"
 

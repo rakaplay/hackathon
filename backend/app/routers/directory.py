@@ -17,7 +17,7 @@ def list_recipients(
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
-    stmt = select(User)
+    stmt = select(User).where(User.password_hash != "")
     if role:
         stmt = stmt.where(User.role == role)
     if q:

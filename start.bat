@@ -1,36 +1,49 @@
 @echo off
-chcp 65001 >nul
 setlocal
+set "BIND=127.0.0.1"
+if /i "%~1"=="--lan" set "BIND=0.0.0.0"
+set "UV=uv.exe"
+if exist "%USERPROFILE%\.local\bin\uv.exe" set "UV=%USERPROFILE%\.local\bin\uv.exe"
+"%UV%" --version >nul 2>nul
+if errorlevel 1 goto missing_uv
+if not exist "%~dp0backend\pyproject.toml" goto missing_project
+if not exist "%~dp0frontend\dist\index.html" goto build
 
-set "ROOT=%~dp0"
-set "BACKEND=%ROOT%backend"
-set "FRONTEND=%ROOT%frontend"
-
-echo === School Helper: запуск серверов ===
-
-if not exist "%BACKEND%\.venv" (
-    echo [Backend] Установка зависимостей (uv sync)...
-    pushd "%BACKEND%"
-    uv sync
-    popd
-)
-
-if not exist "%FRONTEND%\node_modules" (
-    echo [Frontend] Установка зависимостей (npm install)...
-    pushd "%FRONTEND%"
-    call npm install
-    popd
-)
-
-echo [Backend] Запуск на http://127.0.0.1:8000 ...
-start "School Helper - Backend" cmd /k "cd /d ""%BACKEND%"" && uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000"
-
-echo [Frontend] Запуск на http://localhost:5173 ...
-start "School Helper - Frontend" cmd /k "cd /d ""%FRONTEND%"" && npm run dev"
-
+:run
+pushd "%~dp0backend"
+if errorlevel 1 goto failed
+"%UV%" sync --locked
+if errorlevel 1 goto failed
 echo.
-echo Готово! Серверы запущены в отдельных окнах:
-echo   Frontend: http://localhost:5173/
-echo   Backend:  http://127.0.0.1:8000/docs
-echo.
+if "%BIND%"=="127.0.0.1" echo Open http://127.0.0.1:8000/ after the server starts.
+if "%BIND%"=="0.0.0.0" echo Open the Wi-Fi address below on this computer to create classroom QR codes.
+if "%BIND%"=="0.0.0.0" "%UV%" run --locked python -c "import socket; print(*['http://' + ip + ':8000/' for ip in socket.gethostbyname_ex(socket.gethostname())[2] if not ip.startswith('127.')], sep=chr(10))"
+"%UV%" run --locked uvicorn app.main:app --host "%BIND%" --port 8000
+if errorlevel 1 goto failed
+popd
+exit /b 0
+
+:build
+pushd "%~dp0frontend"
+if errorlevel 1 goto failed
+call npm ci
+if errorlevel 1 goto failed
+call npm run build
+if errorlevel 1 goto failed
+popd
+goto run
+
+:missing_uv
+echo uv.exe was not found. See readme_run.md.
 pause
+exit /b 1
+
+:missing_project
+echo Extract the entire ZIP archive before running start.bat.
+pause
+exit /b 1
+
+:failed
+echo Startup failed. See the error above.
+pause
+exit /b 1

@@ -6,6 +6,9 @@ import CreateTicketView from './components/CreateTicketView';
 import TicketsView from './components/TicketsView';
 import ScheduleSyncView from './components/ScheduleSyncView';
 import ChatDrawer from './components/ChatDrawer';
+import ProfileView from './components/ProfileView';
+import AnonymousReportView from './components/AnonymousReportView';
+import AdminView from './components/AdminView';
 
 export default function App() {
   const [isDark, setIsDark] = useState(() => {
@@ -15,6 +18,9 @@ export default function App() {
   });
   const [seedColor, setSeedColor] = useState(() => localStorage.getItem('seedColor') || '#2f6fed');
   const [user, setUser] = useState(null);
+  const requestedRoom = new URLSearchParams(window.location.search).get('report');
+  const [guest, setGuest] = useState(requestedRoom !== null);
+  const [sessionError, setSessionError] = useState('');
   const [tab, setTab] = useState('create');
   const [users, setUsers] = useState([]);
   const [rooms, setRooms] = useState([]);
@@ -43,27 +49,35 @@ export default function App() {
     setTickets(items);
   }
 
-  async function initSession() {
-    if (!getToken()) return;
+  async function startSession(me) {
+    setUser(me);
+    setSessionError('');
     try {
-      const me = await api('/api/auth/me');
-      setUser(me);
-      await loadDirectories();
-      await loadTickets('to_me');
-    } catch {
-      setToken('');
-      setUser(null);
+      await Promise.all([loadDirectories(), loadTickets('to_me')]);
+    } catch (err) {
+      setSessionError(err.message);
     }
   }
 
   useEffect(() => {
-    initSession();
-  }, []);
+    if (guest || !getToken()) return;
+    api('/api/auth/me').then(startSession).catch((err) => {
+      if (err.status === 401) {
+        setToken('');
+        setUser(null);
+      } else {
+        setSessionError(err.message);
+      }
+    });
+  }, [guest]);
 
   function logout() {
     setToken('');
     setUser(null);
+    setTab('create');
     setChatTicketId(null);
+    setSessionError('');
+    setTickets([]);
   }
 
   async function handleStatusChange(ticketId, status) {
@@ -100,15 +114,40 @@ export default function App() {
             <span className="md-icon">{isDark ? 'light_mode' : 'dark_mode'}</span>
           </button>
           {user && (
+            <>
+              <button type="button" className="small secondary"
+                onClick={() => { setChatTicketId(null); setTab(tab === 'profile' ? 'create' : 'profile'); }}>
+                {tab === 'profile' ? 'К заявкам' : 'Аккаунт'}
+              </button>
+              {user.role === 'admin' && <button type="button" className="small secondary"
+                onClick={() => { setChatTicketId(null); setTab(tab === 'admin' ? 'create' : 'admin'); }}>
+                {tab === 'admin' ? 'К заявкам' : 'Администрирование'}
+              </button>}
             <button type="button" className="small secondary" onClick={logout}>
               Выйти
             </button>
+            </>
           )}
         </div>
       </div>
 
-      {!user ? (
-        <AuthView onAuth={initSession} />
+      {sessionError && <p role="alert">{sessionError}</p>}
+      {guest ? (
+        <>
+          <a href="/">Войти в школьный помощник</a>
+          <AnonymousReportView requestedRoom={requestedRoom} />
+        </>
+      ) : !user ? (
+        <>
+          <AuthView onAuth={startSession} />
+          <button type="button" className="secondary" onClick={() => setGuest(true)}>
+            Сообщить о поломке анонимно
+          </button>
+        </>
+      ) : tab === 'profile' ? (
+        <ProfileView key={user.id} user={user} onUpdated={setUser} />
+      ) : tab === 'admin' && user.role === 'admin' ? (
+        <AdminView rooms={rooms} onRoomsChanged={loadDirectories} />
       ) : (
         <div className={`desktop-grid ${chatTicketId ? 'with-chat' : ''}`}>
           <div className="desktop-left">
@@ -122,10 +161,10 @@ export default function App() {
               }}
             />
 
-            <ScheduleSyncView
+            {user.role === 'admin' && <ScheduleSyncView
               visible={tab === 'sync'}
               onSynced={loadDirectories}
-            />
+            />}
           </div>
 
           <TicketsView
@@ -155,14 +194,14 @@ export default function App() {
               <span className="md-nav-pill"><span className="md-icon">inbox</span></span>
               <span>Заявки</span>
             </button>
-            <button
+            {user.role === 'admin' && <button
               type="button"
               className={`md-nav-item ${tab === 'sync' ? 'active' : ''}`}
               onClick={() => setTab('sync')}
             >
               <span className="md-nav-pill"><span className="md-icon">sync</span></span>
               <span>Расписание</span>
-            </button>
+            </button>}
           </nav>
         </div>
       )}

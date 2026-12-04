@@ -1,5 +1,7 @@
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.models import TicketStatus
 
@@ -24,17 +26,50 @@ class UserOut(BaseModel):
     default_room: RoomOut | None = None
 
 
+Login = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+FullName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+Subtitle = Annotated[str, StringConstraints(strip_whitespace=True, max_length=128)]
+NewPassword = Annotated[str, Field(min_length=8, max_length=128)]
+
+
 class LoginRequest(BaseModel):
-    login: str
-    password: str
+    login: Login
+    password: str = Field(min_length=1, max_length=128)
 
 
 class RegisterRequest(BaseModel):
-    login: str
-    password: str
-    full_name: str
-    role: str = "teacher"
-    subtitle: str = ""
+    login: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_.-]+$")]
+    password: NewPassword
+    full_name: FullName
+    role: Literal["student", "teacher"] = "student"
+    subtitle: Subtitle = ""
+
+
+class ProfileUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    full_name: FullName
+    subtitle: Subtitle = ""
+
+
+class PasswordUpdate(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: NewPassword
+
+
+class AnonymousReportCreate(BaseModel):
+    room_id: int = Field(gt=0)
+    description: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class AnonymousReportOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    room: RoomOut
+    description: str
+    status: TicketStatus
+    created_at: datetime
 
 
 class TokenResponse(BaseModel):
@@ -53,7 +88,7 @@ class AttachmentOut(BaseModel):
 class TicketCreate(BaseModel):
     recipient_id: int
     room_id: int
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=2000)
 
 
 class TicketStatusUpdate(BaseModel):
@@ -105,3 +140,8 @@ class NotificationSettingsUpdate(BaseModel):
     new_tickets_to_me: bool | None = None
     chat_messages: bool | None = None
     dnd_after_19: bool | None = None
+
+
+class RoomCreate(BaseModel):
+    number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)]
+    floor: int = Field(ge=-10, le=100)

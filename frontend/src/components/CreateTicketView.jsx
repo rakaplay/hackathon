@@ -10,6 +10,7 @@ export default function CreateTicketView({ users, rooms, visible, onCreated }) {
   const [roomId, setRoomId] = useState('');
   const [description, setDescription] = useState('');
   const [photo, setPhoto] = useState(null);
+  const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const fileRef = useRef(null);
 
@@ -18,7 +19,7 @@ export default function CreateTicketView({ users, rooms, visible, onCreated }) {
 
   const classNums = useMemo(() => {
     const nums = students
-      .map((u) => (u.full_name.match(/^(\d+)/) || [])[1])
+      .map((u) => (u.subtitle.match(/^(\d+)/) || [])[1])
       .filter(Boolean);
     return [...new Set(nums)].sort((a, b) => Number(a) - Number(b));
   }, [students]);
@@ -27,7 +28,7 @@ export default function CreateTicketView({ users, rooms, visible, onCreated }) {
   const classLetters = useMemo(
     () =>
       students.filter((u) => {
-        const m = u.full_name.match(/^(\d+)/);
+        const m = u.subtitle.match(/^(\d+)/);
         return m && m[1] === activeClassNum;
       }),
     [students, activeClassNum]
@@ -52,6 +53,8 @@ export default function CreateTicketView({ users, rooms, visible, onCreated }) {
     if (!targets.length || !activeRoomId) return;
 
     setSending(true);
+    setError('');
+    const sent = [];
     try {
       for (const recipient_id of targets) {
         const ticket = await api('/api/tickets', {
@@ -62,6 +65,7 @@ export default function CreateTicketView({ users, rooms, visible, onCreated }) {
             description: description.trim() || null,
           }),
         });
+        sent.push(recipient_id);
         if (photo) {
           const fd = new FormData();
           fd.append('file', photo);
@@ -72,7 +76,10 @@ export default function CreateTicketView({ users, rooms, visible, onCreated }) {
       setDescription('');
       setPhoto(null);
       if (fileRef.current) fileRef.current.value = '';
-      onCreated(targets.length);
+      await onCreated(sent.length);
+    } catch (err) {
+      setSelected((current) => current.filter((entry) => !sent.includes(entry.id)));
+      setError(sent.length ? `Отправлено заявок: ${sent.length}. ${err.message}` : err.message);
     } finally {
       setSending(false);
     }
@@ -81,6 +88,7 @@ export default function CreateTicketView({ users, rooms, visible, onCreated }) {
   return (
     <form className={`card desktop-show ${visible ? '' : 'hidden'}`} onSubmit={handleSubmit}>
       <h2>Новая заявка</h2>
+      {error && <p role="alert">{error}</p>}
       <label className="muted">Кому</label>
       <div className="tabs" style={{ gridTemplateColumns: '1fr 1fr' }}>
         <button
@@ -95,7 +103,7 @@ export default function CreateTicketView({ users, rooms, visible, onCreated }) {
           className={`tab ${recipientMode === 'classes' ? 'active' : ''}`}
           onClick={() => setRecipientMode('classes')}
         >
-          Классы
+          Ученики
         </button>
       </div>
 
@@ -132,9 +140,8 @@ export default function CreateTicketView({ users, rooms, visible, onCreated }) {
           </select>
           <select value={activeClassUserId} onChange={(e) => setClassUserId(e.target.value)} style={{ flex: 1 }}>
             {classLetters.map((u) => {
-              const letter = u.full_name.replace(/^\d+\s*/, '').replace(/\s*класс$/i, '').trim();
               return (
-                <option key={u.id} value={u.id}>{letter || u.full_name}</option>
+                <option key={u.id} value={u.id}>{u.subtitle} — {u.full_name}</option>
               );
             })}
           </select>

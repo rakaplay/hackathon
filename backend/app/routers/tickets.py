@@ -23,7 +23,8 @@ def create_ticket(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    if db.get(User, payload.recipient_id) is None:
+    recipient = db.get(User, payload.recipient_id)
+    if recipient is None or not recipient.password_hash:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Получатель не найден")
     if db.get(Room, payload.room_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Кабинет не найден")

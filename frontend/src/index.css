@@ -286,3 +286,37 @@ img.preview {
     padding-right: 520px;
   }
 }
+
+.account-tabs {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.account-form,
+.account-form label {
+  display: grid;
+  gap: 8px;
+}
+
+.account-form {
+  gap: 14px;
+}
+
+.admin-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 16px;
+}
+
+.admin-metrics dd {
+  margin: 4px 0 0;
+  font-size: 1.6rem;
+}
+
+.report-qr {
+  width: min(250px, 100%);
+}
+
+.report-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

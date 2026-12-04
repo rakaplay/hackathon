@@ -309,12 +309,9 @@
       </div>
 
       <div id="loginForm" style="display:flex; flex-direction:column; gap:10px;">
-        <input id="loginInput" placeholder="Логин (например, admin)" value="admin" />
-        <input id="passwordInput" type="password" placeholder="Пароль" value="123456" />
+        <input id="loginInput" placeholder="Логин" />
+        <input id="passwordInput" type="password" placeholder="Пароль" />
         <button onclick="login()">Войти</button>
-        <div class="row" style="flex-wrap: wrap;">
-          <button class="small secondary" onclick="quickLogin('admin')">Admin (123456)</button>
-        </div>
       </div>
 
       <div id="registerForm" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
@@ -323,7 +320,6 @@
         <input id="regPassword" type="password" placeholder="Пароль" />
         <select id="regRole">
           <option value="teacher">Учитель</option>
-          <option value="staff">Служба / Техподдержка</option>
           <option value="student">Ученик</option>
         </select>
         <input id="regSubtitle" placeholder="Должность или класс (необязательно)" />
@@ -459,6 +455,12 @@
       return res.json();
     };
 
+    function escapeHTML(value) {
+      const node = document.createElement('span');
+      node.textContent = value;
+      return node.innerHTML.replaceAll('"', '&quot;');
+    }
+
     function setAuthMode(mode) {
       document.getElementById('authTabLogin').classList.toggle('active', mode === 'login');
       document.getElementById('authTabReg').classList.toggle('active', mode === 'register');
@@ -481,12 +483,6 @@
       localStorage.setItem('token', token);
       currentUser = data.user;
       await initApp();
-    }
-
-    function quickLogin(u) {
-      document.getElementById('loginInput').value = u;
-      document.getElementById('passwordInput').value = '123456';
-      login();
     }
 
     async function login() {
@@ -535,12 +531,12 @@
       allUsers = users;
       const teachers = users.filter(u => u.role !== 'student');
       document.getElementById('recipientSelect').innerHTML = teachers
-        .map(u => `<option value="${u.id}">${u.full_name} — ${u.subtitle}</option>`)
+        .map(u => `<option value="${u.id}">${escapeHTML(u.full_name)} — ${escapeHTML(u.subtitle)}</option>`)
         .join('');
 
       const classNums = [...new Set(
         users.filter(u => u.role === 'student')
-          .map(u => (u.full_name.match(/^(\d+)/) || [])[1])
+          .map(u => (u.subtitle.match(/^(\d+)/) || [])[1])
           .filter(Boolean)
       )].sort((a, b) => Number(a) - Number(b));
 
@@ -550,7 +546,7 @@
       updateClassLetters();
 
       document.getElementById('roomSelect').innerHTML = rooms
-        .map(r => `<option value="${r.id}">Каб. ${r.number} (${r.floor} эт.)${r.title ? ' — ' + r.title : ''}</option>`)
+        .map(r => `<option value="${r.id}">Каб. ${escapeHTML(r.number)} (${r.floor} эт.)${r.title ? ' — ' + escapeHTML(r.title) : ''}</option>`)
         .join('');
     }
 
@@ -565,20 +561,19 @@
       const num = document.getElementById('classNumSelect').value;
       const matching = allUsers.filter(u => {
         if (u.role !== 'student') return false;
-        const m = u.full_name.match(/^(\d+)/);
+        const m = u.subtitle.match(/^(\d+)/);
         return m && m[1] === num;
       });
       document.getElementById('classLetterSelect').innerHTML = matching
         .map(u => {
-          const letter = u.full_name.replace(/^\d+\s*/, '').replace(/\s*класс$/i, '').trim();
-          return `<option value="${u.id}">${letter || u.full_name}</option>`;
+          return `<option value="${u.id}">${escapeHTML(u.full_name)}</option>`;
         })
         .join('');
     }
 
     function renderSelectedRecipients() {
       document.getElementById('selectedRecipients').innerHTML = selectedRecipients
-        .map(r => `<span class="badge" style="cursor:pointer;" onclick="removeRecipient(${r.id})">${r.label} ✕</span>`)
+        .map(r => `<span class="badge" style="cursor:pointer;" onclick="removeRecipient(${r.id})">${escapeHTML(r.label)} ✕</span>`)
         .join('');
     }
 
@@ -668,18 +663,18 @@
       list.innerHTML = items.map(t => {
         const lastMsg = t.last_message
           ? `<div style="background:rgba(37,99,235,0.06); padding:8px 10px; border-radius:12px; font-size:13px;">
-               <span class="muted">${t.last_message.sender.full_name}:</span> ${t.last_message.text || '(голосовое)'}
+               <span class="muted">${escapeHTML(t.last_message.sender.full_name)}:</span> ${escapeHTML(t.last_message.text || '(голосовое)')}
              </div>`
           : `<div class="muted" style="font-size:12px;">Нет сообщений — нажмите, чтобы открыть чат</div>`;
         return `
           <div class="card ticket-card" onclick="openChat(${t.id})">
             <div class="between">
-              <strong>#${t.id} • Каб. ${t.room.number}</strong>
-              <span class="badge ${t.status}">${STATUS_LABELS[t.status] || t.status}</span>
+              <strong>#${t.id} • Каб. ${escapeHTML(t.room.number)}</strong>
+              <span class="badge ${escapeHTML(t.status)}">${escapeHTML(STATUS_LABELS[t.status] || t.status)}</span>
             </div>
-            <div class="muted">${dir === 'to_me' ? 'От: ' + t.author.full_name : 'Кому: ' + t.recipient.full_name}</div>
-            ${t.description ? `<div>${t.description}</div>` : ''}
-            ${t.attachments.map(a => `<img class="preview" src="${a.file_url}" />`).join('')}
+            <div class="muted">${escapeHTML(dir === 'to_me' ? 'От: ' + t.author.full_name : 'Кому: ' + t.recipient.full_name)}</div>
+            ${t.description ? `<div>${escapeHTML(t.description)}</div>` : ''}
+            ${t.attachments.map(a => `<img class="preview" src="${escapeHTML(a.file_url)}" />`).join('')}
             ${lastMsg}
             <div class="row">
               <button class="small secondary" onclick="event.stopPropagation(); setStatus(${t.id}, 'in_progress')">В работу</button>
@@ -711,7 +706,7 @@
         const time = new Date(m.created_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
         return `
           <div class="msg ${m.sender.id === currentUser.id ? 'mine' : 'other'}">
-            <div>${m.text || '(голосовое)'}</div>
+            <div>${escapeHTML(m.text || '(голосовое)')}</div>
             <div class="msg-time">${time}</div>
           </div>
         `;

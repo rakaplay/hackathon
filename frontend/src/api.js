@@ -7,10 +7,10 @@ export function setToken(token) {
   else localStorage.removeItem('token');
 }
 
-export async function api(path, opts = {}) {
+export async function api(path, { anonymous = false, ...opts } = {}) {
   const headers = { ...(opts.headers || {}) };
   const token = getToken();
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (token && !anonymous) headers['Authorization'] = `Bearer ${token}`;
   if (!(opts.body instanceof FormData) && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
   }
@@ -19,11 +19,14 @@ export async function api(path, opts = {}) {
     let detail = res.statusText;
     try {
       const err = await res.json();
-      detail = err.detail || detail;
+      if (typeof err.detail === 'string') detail = err.detail;
+      else if (Array.isArray(err.detail)) detail = 'Проверь заполнение полей формы.';
     } catch {
       // ignore non-JSON errors
     }
-    throw new Error(detail);
+    const error = new Error(detail);
+    error.status = res.status;
+    throw error;
   }
   return res.json();
 }
