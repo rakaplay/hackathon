@@ -5,6 +5,7 @@ export default function ChatDrawer({ ticketId, currentUser, onClose }) {
   const [ticket, setTicket] = useState(null);
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
+  const [copied, setCopied] = useState(false);
   const listRef = useRef(null);
 
   useEffect(() => {
@@ -44,20 +45,47 @@ export default function ChatDrawer({ ticketId, currentUser, onClose }) {
         : ticket.author
       : null;
 
+  async function shareLink() {
+    if (!ticketId) return;
+    const res = await api(`/api/tickets/${ticketId}/share`, { method: 'POST' });
+    const url = `${window.location.origin}/?share=${encodeURIComponent(res.share_token)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2200);
+    } catch {
+      window.prompt('Скопируйте ссылку на заявку и чат:', url);
+    }
+  }
+
   return (
     <div className={`chat-screen ${ticketId ? 'open' : ''}`}>
-      <div className="row" style={{ gap: 12 }}>
-        <button type="button" className="small secondary icon-btn" onClick={onClose}>
-          <span className="md-icon">arrow_back</span>
-        </button>
-        <div>
-          <div style={{ fontWeight: 700, fontSize: 16 }}>
-            {ticket ? `Заявка #${ticket.id} • Каб. ${ticket.room.number}` : 'Заявка'}
-          </div>
-          <div style={{ fontSize: 12, color: '#16a34a', fontWeight: 500 }}>
-            {peer ? `${peer.full_name} • в сети` : 'в сети'}
+      <div className="between" style={{ gap: 12 }}>
+        <div className="row" style={{ gap: 12, minWidth: 0 }}>
+          <button type="button" className="small secondary icon-btn" aria-label="Закрыть чат" onClick={onClose}>
+            <span className="md-icon">arrow_back</span>
+          </button>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>
+              {ticket ? `Заявка #${ticket.id} • Каб. ${ticket.room.number}` : 'Заявка'}
+            </div>
+            <div style={{ fontSize: 12, color: '#16a34a', fontWeight: 500 }}>
+              {peer ? `${peer.full_name} • в сети` : 'в сети'}
+            </div>
           </div>
         </div>
+        <button
+          type="button"
+          className="small secondary"
+          onClick={shareLink}
+          aria-label="Поделиться ссылкой на заявку и чат"
+          title="Скопировать ссылку для просмотра"
+        >
+          <span className="row" style={{ gap: 6 }}>
+            <span className="md-icon" style={{ fontSize: 18 }}>{copied ? 'check' : 'share'}</span>
+            <span>{copied ? 'Скопировано' : 'Ссылка'}</span>
+          </span>
+        </button>
       </div>
 
       <div

@@ -9,6 +9,7 @@ const STATUS_LABELS = {
 
 export default function TicketsView({
   tickets,
+  counts,
   direction,
   activeTicketId,
   onDirectionChange,
@@ -35,57 +36,42 @@ export default function TicketsView({
       className={`desktop-show ${visible ? '' : 'hidden'}`}
       style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
     >
-      <div className="between" style={{ flexWrap: 'wrap', gap: 10 }}>
-        <div
-          className="row"
-          style={{
-            gap: 0,
-            border: '1px solid var(--md-outline-variant)',
-            borderRadius: 999,
-            overflow: 'hidden',
-            minWidth: 220,
-          }}
-        >
+      <div className="tickets-toolbar">
+        <div className="tabs" role="tablist" aria-label="Фильтр заявок" style={{ gridTemplateColumns: '1fr 1fr' }}>
           <button
             type="button"
-            className={`small ${direction === 'to_me' ? 'secondary' : ''}`}
-            style={{
-              flex: 1,
-              borderRadius: 0,
-              background: direction === 'to_me' ? 'var(--md-secondary-container)' : 'transparent',
-              color: direction === 'to_me' ? 'var(--md-on-secondary-container)' : 'var(--md-on-surface)',
-              borderRight: '1px solid var(--md-outline-variant)',
-            }}
+            role="tab"
+            aria-selected={direction === 'to_me'}
+            className={`tab ${direction === 'to_me' ? 'active' : ''}`}
             onClick={() => onDirectionChange('to_me')}
           >
-            {direction === 'to_me' ? '✓ Мне' : 'Мне'}
+            Мне{counts ? ` (${counts.to_me})` : ''}
           </button>
           <button
             type="button"
-            className={`small ${direction === 'from_me' ? 'secondary' : ''}`}
-            style={{
-              flex: 1,
-              borderRadius: 0,
-              background: direction === 'from_me' ? 'var(--md-secondary-container)' : 'transparent',
-              color: direction === 'from_me' ? 'var(--md-on-secondary-container)' : 'var(--md-on-surface)',
-            }}
+            role="tab"
+            aria-selected={direction === 'from_me'}
+            className={`tab ${direction === 'from_me' ? 'active' : ''}`}
             onClick={() => onDirectionChange('from_me')}
           >
-            {direction === 'from_me' ? '✓ От меня' : 'От меня'}
+            От меня{counts ? ` (${counts.from_me})` : ''}
           </button>
         </div>
         <input
+          type="search"
+          aria-label="Поиск заявок"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Поиск по кабинету, ФИО или тексту..."
-          style={{ flex: 1, minWidth: 200, maxWidth: 340, padding: '9px 14px' }}
+          className="tickets-search"
         />
       </div>
 
       {!filtered.length ? (
         <div className="card muted">Пока нет заявок</div>
       ) : (
-        filtered.map((t) => (
+        <div className="tickets-grid">
+          {filtered.map((t) => (
           <div
             key={t.id}
             className={`card ticket-card ${activeTicketId === t.id ? 'selected' : ''}`}
@@ -142,7 +128,8 @@ export default function TicketsView({
               </button>
             </div>
           </div>
-        ))
+          ))}
+        </div>
       )}
     </div>
   );

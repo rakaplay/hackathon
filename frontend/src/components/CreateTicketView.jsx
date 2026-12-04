@@ -1,7 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 
-export default function CreateTicketView({ users, rooms, visible, onCreated }) {
+function getClassNum(u) {
+  const m = (u.subtitle || '').match(/^(\d+)/) || (u.full_name || '').match(/^(\d+)/);
+  return m ? m[1] : '';
+}
+
+export default function CreateTicketView({ users, rooms, currentUserId, visible, onCreated }) {
   const [recipientMode, setRecipientMode] = useState('teachers');
   const [teacherId, setTeacherId] = useState('');
   const [classNum, setClassNum] = useState('');
@@ -14,23 +19,20 @@ export default function CreateTicketView({ users, rooms, visible, onCreated }) {
   const [sending, setSending] = useState(false);
   const fileRef = useRef(null);
 
-  const teachers = useMemo(() => users.filter((u) => u.role !== 'student'), [users]);
-  const students = useMemo(() => users.filter((u) => u.role === 'student'), [users]);
+  const teachers = useMemo(() => {
+    const list = users.filter((u) => u.role !== 'student' && u.id !== currentUserId);
+    return list.length ? list : users.filter((u) => u.role !== 'student');
+  }, [users, currentUserId]);
+  const students = useMemo(() => users.filter((u) => u.role === 'student' && u.id !== currentUserId), [users, currentUserId]);
 
   const classNums = useMemo(() => {
-    const nums = students
-      .map((u) => (u.subtitle.match(/^(\d+)/) || [])[1])
-      .filter(Boolean);
+    const nums = students.map(getClassNum).filter(Boolean);
     return [...new Set(nums)].sort((a, b) => Number(a) - Number(b));
   }, [students]);
 
   const activeClassNum = classNum || classNums[0] || '';
   const classLetters = useMemo(
-    () =>
-      students.filter((u) => {
-        const m = u.subtitle.match(/^(\d+)/);
-        return m && m[1] === activeClassNum;
-      }),
+    () => students.filter((u) => getClassNum(u) === activeClassNum),
     [students, activeClassNum]
   );
 
@@ -86,13 +88,21 @@ export default function CreateTicketView({ users, rooms, visible, onCreated }) {
   }
 
   return (
-    <form className={`card desktop-show ${visible ? '' : 'hidden'}`} onSubmit={handleSubmit}>
+    <form
+      className={`card desktop-show ${visible ? '' : 'hidden'}`}
+      onSubmit={handleSubmit}
+      aria-label="Создание новой заявки"
+      toolname="create_ticket_form"
+      tooldescription="Форма создания новой заявки получателю по кабинету"
+    >
       <h2>Новая заявка</h2>
       {error && <p role="alert">{error}</p>}
       <label className="muted">Кому</label>
-      <div className="tabs" style={{ gridTemplateColumns: '1fr 1fr' }}>
+      <div className="tabs" role="tablist" aria-label="Тип получателя" style={{ gridTemplateColumns: '1fr 1fr' }}>
         <button
           type="button"
+          role="tab"
+          aria-selected={recipientMode === 'teachers'}
           className={`tab ${recipientMode === 'teachers' ? 'active' : ''}`}
           onClick={() => setRecipientMode('teachers')}
         >
@@ -100,16 +110,18 @@ export default function CreateTicketView({ users, rooms, visible, onCreated }) {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={recipientMode === 'classes'}
           className={`tab ${recipientMode === 'classes' ? 'active' : ''}`}
           onClick={() => setRecipientMode('classes')}
         >
-          Ученики
+          Классы / Ученики
         </button>
       </div>
 
       {recipientMode === 'teachers' ? (
         <div className="row">
-          <select value={activeTeacherId} onChange={(e) => setTeacherId(e.target.value)} style={{ flex: 1 }}>
+          <select aria-label="Выберите учителя или службу" value={activeTeacherId} onChange={(e) => setTeacherId(e.target.value)} style={{ flex: 1, minWidth: 0 }}>
             {teachers.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.full_name} {u.subtitle ? `— ${u.subtitle}` : ''}
@@ -128,20 +140,24 @@ export default function CreateTicketView({ users, rooms, visible, onCreated }) {
           </button>
         </div>
       ) : (
-        <div className="row">
+        <div className="row" style={{ flexWrap: 'wrap' }}>
           <select
             value={activeClassNum}
             onChange={(e) => { setClassNum(e.target.value); setClassUserId(''); }}
-            style={{ flex: 1 }}
+            style={{ flex: '1 1 110px', minWidth: 0 }}
           >
             {classNums.map((n) => (
               <option key={n} value={n}>{n} класс</option>
             ))}
           </select>
-          <select value={activeClassUserId} onChange={(e) => setClassUserId(e.target.value)} style={{ flex: 1 }}>
+          <select value={activeClassUserId} onChange={(e) => setClassUserId(e.target.value)} style={{ flex: '2 1 160px', minWidth: 0 }}>
             {classLetters.map((u) => {
+              const label =
+                u.subtitle && u.subtitle !== 'Класс (из расписания)'
+                  ? `${u.subtitle} — ${u.full_name}`
+                  : u.full_name;
               return (
-                <option key={u.id} value={u.id}>{u.subtitle} — {u.full_name}</option>
+                <option key={u.id} value={u.id}>{label}</option>
               );
             })}
           </select>
@@ -173,8 +189,8 @@ export default function CreateTicketView({ users, rooms, visible, onCreated }) {
         </div>
       )}
 
-      <label className="muted">Кабинет</label>
-      <select value={activeRoomId} onChange={(e) => setRoomId(e.target.value)}>
+      <label className="muted" htmlFor="ticket-room-select">Кабинет</label>
+      <select id="ticket-room-select" value={activeRoomId} onChange={(e) => setRoomId(e.target.value)}>
         {rooms.map((r) => (
           <option key={r.id} value={r.id}>
             Каб. {r.number} ({r.floor} эт.){r.title ? ` — ${r.title}` : ''}
@@ -182,8 +198,9 @@ export default function CreateTicketView({ users, rooms, visible, onCreated }) {
         ))}
       </select>
 
-      <label className="muted">Что случилось? (необязательно)</label>
+      <label className="muted" htmlFor="ticket-description">Что случилось? (необязательно)</label>
       <textarea
+        id="ticket-description"
         rows={2}
         value={description}
         onChange={(e) => setDescription(e.target.value)}

@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 from app.config import settings
 from app.database import Base, SessionLocal, engine
@@ -16,6 +17,10 @@ from app.seed import seed_demo_data
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(bind=engine)
+    with engine.begin() as conn:
+        cols = {row[1] for row in conn.execute(text("PRAGMA table_info(tickets)"))}
+        if "share_token" not in cols:
+            conn.execute(text("ALTER TABLE tickets ADD COLUMN share_token VARCHAR(64)"))
     with SessionLocal() as db:
         seed_demo_data(db)
     yield
@@ -53,6 +58,31 @@ if (frontend / "assets").is_dir():
 def test_ui():
     index = frontend / "index.html"
     return FileResponse(index if index.is_file() else Path(__file__).parent / "static" / "index.html")
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def pwa_manifest():
+    return FileResponse(frontend / "manifest.webmanifest", media_type="application/manifest+json")
+
+
+@app.get("/sw.js", include_in_schema=False)
+def pwa_sw():
+    return FileResponse(frontend / "sw.js", media_type="application/javascript")
+
+
+@app.get("/icon-192.png", include_in_schema=False)
+def pwa_icon_192():
+    return FileResponse(frontend / "icon-192.png", media_type="image/png")
+
+
+@app.get("/icon-512.png", include_in_schema=False)
+def pwa_icon_512():
+    return FileResponse(frontend / "icon-512.png", media_type="image/png")
+
+
+@app.get("/llms.txt", include_in_schema=False)
+def llms_txt():
+    return FileResponse(frontend / "llms.txt", media_type="text/plain; charset=utf-8")
 
 
 @app.get("/health", tags=["health"])

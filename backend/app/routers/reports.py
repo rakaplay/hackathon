@@ -1,12 +1,33 @@
+import secrets
+
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
-from app.models import AnonymousReport, Room, Ticket, TicketStatus, User, UserRole
-from app.schemas import AnonymousReportCreate, AnonymousReportOut, RoomCreate, RoomOut, TicketStatusUpdate
-from app.security import require_admin
+from app.models import (
+    AnonymousReport,
+    NotificationSettings,
+    Room,
+    TeacherActivationRequest,
+    Ticket,
+    TicketMessage,
+    TicketStatus,
+    User,
+    UserRole,
+)
+from app.schemas import (
+    AnonymousReportCreate,
+    AnonymousReportOut,
+    LinkScheduleUserRequest,
+    RoomCreate,
+    RoomOut,
+    TeacherActivationOut,
+    TicketStatusUpdate,
+    UserOut,
+)
+from app.security import hash_password, require_admin
 
 public = APIRouter(prefix="/api/public", tags=["anonymous reports"])
 admin = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(require_admin)])
@@ -85,3 +106,124 @@ def stats(db: Session = Depends(get_db)):
             AnonymousReport.status == TicketStatus.NEW.value
         )),
     }
+
+
+@admin.get("/teacher-links")
+def list_teacher_links(db: Session = Depends(get_db)):
+    schedule_teachers = list(db.scalars(
+        select(User).where(User.role == UserRole.TEACHER.value, User.password_hash == "").order_by(User.full_name)
+    ))
+    real_teachers = list(db.scalars(
+        select(User).where(
+            User.role.in_([UserRole.TEACHER.value, UserRole.STAFF.value, UserRole.ADMIN.value]),
+            User.password_hash != "",
+        ).order_by(User.full_name)
+    ))
+    return {
+        "schedule_teachers": [UserOut.model_validate(u) for u in schedule_teachers],
+        "real_teachers": [UserOut.model_validate(u) for u in real_teachers],
+    }
+
+
+@admin.post("/link-teacher")
+def link_teacher(payload: LinkScheduleUserRequest, db: Session = Depends(get_db)):
+    if payload.schedule_user_id == payload.target_user_id:
+        raise HTTPException(400, "Нельзя привязать пользователя к самому себе")
+    sched = db.get(User, payload.schedule_user_id)
+    target = db.get(User, payload.target_user_id)
+    if sched is None or sched.password_hash:
+        raise HTTPException(404, "Запись из расписания не найдена")
+    if target is None or not target.password_hash:
+        raise HTTPException(404, "Реальный аккаунт не найден")
+
+    res_rec = db.execute(
+        update(Ticket).where(Ticket.recipient_id == sched.id).values(recipient_id=target.id)
+    )
+    res_auth = db.execute(
+        update(Ticket).where(Ticket.author_id == sched.id).values(author_id=target.id)
+    )
+    db.execute(
+        update(TicketMessage).where(TicketMessage.sender_id == sched.id).values(sender_id=target.id)
+    )
+    db.execute(delete(NotificationSettings).where(NotificationSettings.user_id == sched.id))
+    db.delete(sched)
+    db.commit()
+    return {"linked": True, "moved_tickets": (res_rec.rowcount or 0) + (res_auth.rowcount or 0)}
+
+
+@admin.get("/teacher-requests", response_model=list[TeacherActivationOut])
+def list_teacher_requests(db: Session = Depends(get_db)):
+    return list(db.scalars(
+        select(TeacherActivationRequest)
+        .options(joinedload(TeacherActivationRequest.user))
+        .where(TeacherActivationRequest.status == "pending")
+        .order_by(TeacherActivationRequest.id.desc())
+    ))
+
+
+@admin.post("/teacher-requests/{req_id}/approve")
+def approve_teacher_request(req_id: int, db: Session = Depends(get_db)):
+    req = db.get(TeacherActivationRequest, req_id)
+    if req is None or req.status != "pending":
+        raise HTTPException(404, "Запрос не найден")
+    user = db.get(User, req.user_id)
+    if user is None:
+        raise HTTPException(404, "Пользователь не найден")
+    user.password_hash = req.password_hash
+    if user.subtitle == "Учитель (из расписания)":
+        user.subtitle = "Учитель"
+    req.status = "approved"
+    db.execute(
+        update(TeacherActivationRequest)
+        .where(
+            TeacherActivationRequest.user_id == user.id,
+            TeacherActivationRequest.id != req.id,
+            TeacherActivationRequest.status == "pending",
+        )
+        .values(status="rejected")
+    )
+    db.commit()
+    return {"approved": True, "login": user.login}
+
+
+@admin.post("/teacher-requests/{req_id}/reject")
+def reject_teacher_request(req_id: int, db: Session = Depends(get_db)):
+    req = db.get(TeacherActivationRequest, req_id)
+    if req is None or req.status != "pending":
+        raise HTTPException(404, "Запрос не найден")
+    req.status = "rejected"
+    db.commit()
+    return {"rejected": True}
+
+
+@admin.post("/teachers/generate-accounts")
+def generate_teacher_accounts(db: Session = Depends(get_db)):
+    alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    teachers = list(db.scalars(
+        select(User)
+        .where(User.role == UserRole.TEACHER.value, User.password_hash == "")
+        .order_by(User.full_name)
+    ))
+    created = []
+    for user in teachers:
+        pwd = "".join(secrets.choice(alphabet) for _ in range(10))
+        user.password_hash = hash_password(pwd)
+        if user.subtitle == "Учитель (из расписания)":
+            user.subtitle = "Учитель"
+        created.append({
+            "id": user.id,
+            "full_name": user.full_name,
+            "login": user.login,
+            "password": pwd,
+        })
+    if created:
+        db.execute(
+            update(TeacherActivationRequest)
+            .where(
+                TeacherActivationRequest.user_id.in_([item["id"] for item in created]),
+                TeacherActivationRequest.status == "pending",
+            )
+            .values(status="rejected")
+        )
+    db.commit()
+    return {"created": created}

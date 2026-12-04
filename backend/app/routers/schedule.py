@@ -88,7 +88,7 @@ def _fetch_text(url: str) -> str:
     req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
     with urllib.request.build_opener(ScheduleRedirect()).open(req, timeout=10) as resp:
         charset = resp.headers.get_content_charset() if resp.headers else None
-        return _decode_bytes(resp.read(5_000_001), charset)
+        return _decode_bytes(resp.read(20_000_001), charset)
 
 
 def _discover_nika_url() -> str:

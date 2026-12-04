@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.models import Room, Ticket, TicketAttachment, User
-from app.schemas import AttachmentOut, TicketCreate, TicketOut, TicketStatusUpdate
+from app.models import Room, Ticket, TicketAttachment, TicketMessage, User, UserRole
+from app.schemas import AttachmentOut, MessageOut, TicketCreate, TicketOut, TicketStatusUpdate
 from app.security import get_current_user
 
 router = APIRouter(prefix="/api/tickets", tags=["tickets"])
@@ -24,7 +24,7 @@ def create_ticket(
     current_user: User = Depends(get_current_user),
 ):
     recipient = db.get(User, payload.recipient_id)
-    if recipient is None or not recipient.password_hash:
+    if recipient is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Получатель не найден")
     if db.get(Room, payload.room_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Кабинет не найден")
@@ -55,6 +55,20 @@ def list_tickets(
     return list(db.scalars(stmt.order_by(Ticket.created_at.desc())).all())
 
 
+@router.get("/shared/{share_token}")
+def get_shared_ticket(share_token: str, db: Session = Depends(get_db)):
+    ticket = db.scalar(select(Ticket).where(Ticket.share_token == share_token))
+    if ticket is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ссылка недействительна или заявка не найдена")
+    messages = list(db.scalars(
+        select(TicketMessage).where(TicketMessage.ticket_id == ticket.id).order_by(TicketMessage.created_at.asc())
+    ))
+    return {
+        "ticket": TicketOut.model_validate(ticket),
+        "messages": [MessageOut.model_validate(m) for m in messages],
+    }
+
+
 @router.get("/{ticket_id}", response_model=TicketOut)
 def get_ticket(
     ticket_id: int,
@@ -67,6 +81,23 @@ def get_ticket(
     if current_user.id not in (ticket.author_id, ticket.recipient_id):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Нет доступа к заявке")
     return ticket
+
+
+@router.post("/{ticket_id}/share")
+def share_ticket(
+    ticket_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    ticket = db.get(Ticket, ticket_id)
+    if ticket is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Заявка не найдена")
+    if current_user.role != UserRole.ADMIN.value and current_user.id not in (ticket.author_id, ticket.recipient_id):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Нет доступа к заявке")
+    if not ticket.share_token:
+        ticket.share_token = uuid.uuid4().hex
+        db.commit()
+    return {"share_token": ticket.share_token}
 
 
 @router.patch("/{ticket_id}/status", response_model=TicketOut)

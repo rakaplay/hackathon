@@ -4,8 +4,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import NotificationSettings, User
-from app.schemas import LoginRequest, PasswordUpdate, ProfileUpdate, RegisterRequest, TokenResponse, UserOut
+from app.models import NotificationSettings, TeacherActivationRequest, User, UserRole
+from app.schemas import (
+    LoginRequest,
+    PasswordUpdate,
+    ProfileUpdate,
+    RegisterRequest,
+    TeacherActivationCreate,
+    TokenResponse,
+    UserOut,
+)
 from app.security import create_access_token, get_current_user, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -86,3 +94,28 @@ def change_password(
     db.commit()
     db.refresh(current_user)
     return TokenResponse(access_token=create_access_token(current_user), user=UserOut.model_validate(current_user))
+
+
+@router.get("/schedule-teachers", response_model=list[UserOut])
+def list_schedule_teachers(db: Session = Depends(get_db)):
+    return list(db.scalars(
+        select(User)
+        .where(User.role == UserRole.TEACHER.value, User.password_hash == "")
+        .order_by(User.full_name)
+    ))
+
+
+@router.post("/teacher-request", status_code=status.HTTP_201_CREATED)
+def request_teacher_activation(payload: TeacherActivationCreate, db: Session = Depends(get_db)):
+    user = db.get(User, payload.user_id)
+    if user is None or user.role != UserRole.TEACHER.value or user.password_hash:
+        raise HTTPException(404, "Неактивированный учитель из расписания не найден")
+    req = TeacherActivationRequest(
+        user_id=user.id,
+        password_hash=hash_password(payload.password),
+        status="pending",
+    )
+    db.add(req)
+    db.commit()
+    db.refresh(req)
+    return {"id": req.id, "login": user.login, "status": req.status}

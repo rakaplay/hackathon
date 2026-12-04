@@ -57,6 +57,7 @@ class Ticket(Base):
     room_id: Mapped[int] = mapped_column(ForeignKey("rooms.id"), index=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(32), default=TicketStatus.NEW.value, index=True)
+    share_token: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
@@ -121,3 +122,15 @@ class NotificationSettings(Base):
     new_tickets_to_me: Mapped[bool] = mapped_column(Boolean, default=True)
     chat_messages: Mapped[bool] = mapped_column(Boolean, default=True)
     dnd_after_19: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class TeacherActivationRequest(Base):
+    __tablename__ = "teacher_activation_requests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(32), default="pending", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    user: Mapped[User] = relationship("User")

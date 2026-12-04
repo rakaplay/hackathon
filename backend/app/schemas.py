@@ -145,3 +145,22 @@ class NotificationSettingsUpdate(BaseModel):
 class RoomCreate(BaseModel):
     number: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)]
     floor: int = Field(ge=-10, le=100)
+
+
+class LinkScheduleUserRequest(BaseModel):
+    schedule_user_id: int = Field(gt=0)
+    target_user_id: int = Field(gt=0)
+
+
+class TeacherActivationCreate(BaseModel):
+    user_id: int = Field(gt=0)
+    password: NewPassword
+
+
+class TeacherActivationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    user: UserOut
+    status: str
+    created_at: datetime
