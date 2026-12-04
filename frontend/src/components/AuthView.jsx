@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, setToken } from '../api';
+import ExpressiveLoader from './ExpressiveLoader';
 
 const FALLBACK_NUMBERS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'];
 const FALLBACK_LETTERS = ['А', 'Б', 'В', 'Г', 'Д', 'Е', 'Ж', 'З', 'И', 'К', 'Л', 'М'];
@@ -11,6 +12,7 @@ export default function AuthView({ onAuth }) {
   const [classNum, setClassNum] = useState('8');
   const [classLetter, setClassLetter] = useState('А');
   const [scheduleTeachers, setScheduleTeachers] = useState([]);
+  const [loadingTeachers, setLoadingTeachers] = useState(false);
   const [selectedTeacherId, setSelectedTeacherId] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -40,12 +42,14 @@ export default function AuthView({ onAuth }) {
 
   useEffect(() => {
     if (!teacherRequesting) return;
+    setLoadingTeachers(true);
     api('/api/auth/schedule-teachers', { anonymous: true })
       .then((list) => {
         setScheduleTeachers(list);
         if (list.length) setSelectedTeacherId((prev) => prev || String(list[0].id));
       })
-      .catch((err) => setError(err.message));
+      .catch((err) => setError(err.message))
+      .finally(() => setLoadingTeachers(false));
   }, [teacherRequesting]);
 
   async function submit(event) {
@@ -104,8 +108,14 @@ export default function AuthView({ onAuth }) {
       </div>
       <form className="account-form" key={mode} onSubmit={submit}>
         {teacherRequesting ? (
-          scheduleTeachers.length === 0 ? (
-            <p className="muted">Нет неактивированных учителей из расписания.</p>
+          loadingTeachers ? (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '16px 0' }}>
+              <ExpressiveLoader contained size="sm" label="Загрузка списка учителей..." />
+            </div>
+          ) : error ? (
+            <p role="alert">{error}</p>
+          ) : scheduleTeachers.length === 0 ? (
+            <p className="muted" style={{ margin: 0 }}>Нет неактивированных учителей из расписания.</p>
           ) : (
             <>
               <label>Выберите себя из расписания

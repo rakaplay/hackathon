@@ -1,4 +1,4 @@
-const CACHE_NAME = 'school-helper-v1';
+const CACHE_NAME = 'school-helper-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());

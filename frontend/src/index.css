@@ -929,7 +929,7 @@ img.preview {
   flex: 1;
 }
 
-.auth-card { width: 100%; max-width: 420px; margin: auto; }
+.auth-card { width: 100%; max-width: 440px; margin: auto; }
 .auth-stack {
   width: 100%;
   max-width: 440px;
